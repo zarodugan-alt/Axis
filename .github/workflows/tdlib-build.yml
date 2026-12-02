@@ -50,16 +50,27 @@ jobs:
             tar \
           >/dev/null 2>&1
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            ndk;23.2.8568313
-            cmake;3.22.1
-            build-tools;34.0.0
-            platforms;android-34
-          accept-android-sdk-licenses: true
+      - name: Install Android SDK command-line tools
+        run: |
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          cd "$ANDROID_SDK_ROOT/cmdline-tools"
+          curl -sL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          unzip -qq cmdline-tools.zip -d tmp
+          mv tmp/cmdline-tools latest
+          rm -rf cmdline-tools.zip tmp
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platform-tools" \
+            "ndk;23.2.8568313" \
+            "cmake;3.22.1" \
+            "build-tools;34.0.0" \
+            "platforms;android-34" >/dev/null 2>&1
 
       - name: Create local.properties for TDLib scripts
         run: |
@@ -131,16 +142,27 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            ndk;23.2.8568313
-            cmake;3.22.1
-            build-tools;34.0.0
-            platforms;android-34
-          accept-android-sdk-licenses: true
+      - name: Install Android SDK command-line tools
+        run: |
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          cd "$ANDROID_SDK_ROOT/cmdline-tools"
+          curl -sL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          unzip -qq cmdline-tools.zip -d tmp
+          mv tmp/cmdline-tools latest
+          rm -rf cmdline-tools.zip tmp
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platform-tools" \
+            "ndk;23.2.8568313" \
+            "cmake;3.22.1" \
+            "build-tools;34.0.0" \
+            "platforms;android-34" >/dev/null 2>&1
 
       - name: Create local.properties
         run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
