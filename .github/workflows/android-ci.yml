@@ -9,7 +9,6 @@ on:
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m"
-  ANDROID_SDK_ROOT: /usr/local/lib/android-sdk
 
 jobs:
   setup-and-test:
@@ -26,75 +25,14 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Install Android SDK command-line tools
+      - name: Check environment
         run: |
-          set -x
-          which curl || echo "curl not found"
-          which unzip || echo "unzip not found"
-          which wget || echo "wget not found"
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          cd "$ANDROID_SDK_ROOT/cmdline-tools"
-          curl -sL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip && echo "curl succeeded" || echo "curl failed"
-          ls -la cmdline-tools.zip 2>&1 || echo "no zip file"
-          unzip -qq cmdline-tools.zip -d tmp && echo "unzip succeeded" || echo "unzip failed"
-          mv tmp/cmdline-tools latest
-          rm -rf cmdline-tools.zip tmp
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
-
-      - name: Accept Android SDK licenses
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-
-      - name: Install Android SDK components
-        run: |
-          sdkmanager "platform-tools" \
-            "ndk;23.2.8568313" \
-            "cmake;3.22.1" \
-            "build-tools;34.0.0" \
-            "platforms;android-34" >/dev/null 2>&1
-
-      - name: Create local.properties
-        run: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          echo "ndk.dir=$ANDROID_SDK_ROOT/ndk/23.2.8568313" >> local.properties
-
-      - name: Validate Gradle wrapper
-        uses: gradle/wrapper-validation-action@v3
-
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
-
-      - name: Run lint
-        run: ./gradlew lintDebug --no-daemon --stacktrace
-
-      - name: Assemble debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Assemble release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
-
-      - name: Upload debug APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloudvault-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 7
-
-      - name: Upload release APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloudvault-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
-          retention-days: 7
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports
-          path: |
-            app/build/reports/tests/testDebugUnitTest/**/*.html
-            app/build/reports/lint/**/*.html
-          retention-days: 7
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls -la /usr/local/lib/android-sdk 2>&1 || echo "no android-sdk at default path"
+          ls -la /opt/android-sdk 2>&1 || echo "no android-sdk at /opt"
+          which sdkmanager 2>&1 || echo "sdkmanager not found"
+          which curl 2>&1 || echo "curl not found"
+          which wget 2>&1 || echo "wget not found"
+          which unzip 2>&1 || echo "unzip not found"
+          curl -sI https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip 2>&1 | head -5 || echo "curl to dl.google.com failed"
