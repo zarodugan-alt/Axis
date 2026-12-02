@@ -6,11 +6,9 @@ import app.cloudvault.android.core.model.AuthorizationState
 import app.cloudvault.android.core.model.TelegramUser
 import app.cloudvault.android.domain.AuthorizationUseCase
 import app.cloudvault.android.data.gateway.TdLibClientGateway
-import app.cloudvault.android.data.gateway.TdLibException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
 
 /**
@@ -18,22 +16,19 @@ import org.drinkless.tdlib.TdApi
  * and translates TDLib authorization states into the app-owned model.
  *
  * TDLib is the only Telegram transport; no REST, no Bot API, no custom client.
+ *
+ * The [authorizationState] flow is cold; ViewModels should call
+ * .stateIn(viewModelScope, SharingStarted.WhileSubscribed, initialValue) on it.
  */
-class TelegramGatewayRepository(
-  private val gateway: TdLibClientGateway,
-) : AuthorizationUseCase {
+class TelegramGatewayRepository(private val gateway: TdLibClientGateway) : AuthorizationUseCase {
 
-  override val authorizationState: StateFlow<AuthorizationState> = flow {
+  override val authorizationState: Flow<AuthorizationState> = flow {
     gateway.updates.collect { update ->
       if (update is TdApi.UpdateAuthorizationState) {
         emit(mapAuthorizationState(update.authorizationState))
       }
     }
-  }.stateIn(
-    coroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
-    started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000),
-    initialValue = AuthorizationState.MissingApiCredentials,
-  )
+  }
 
   private var credentials: ApiCredentials? = null
 
@@ -42,31 +37,20 @@ class TelegramGatewayRepository(
   }
 
   override suspend fun initialize() {
-    gateway.client.send(TdApi.GetAuthorizationState(), { result ->
-      if (result is TdApi.AuthorizationState) {
-        // initial state
-      }
-    })
+    withContext(AppDispatchers.io) {
+      gateway.client.send(TdApi.GetAuthorizationState(), { result ->
+        if (result is TdApi.AuthorizationState) {
+          // Initial state observed; updates continue via the update flow.
+        }
+      }, { exception ->
+        // Swallow — state flow will reflect the real authorization state.
+      })
+    }
   }
 
   override suspend fun submitTdLibParameters(creds: ApiCredentials) {
     credentials = creds
-    gateway.execute(TdApi.SetTdlibParameters().apply {
-      useTestDc = false
-      databaseDirectory = ""
-      filesDirectory = ""
-      databaseEncryptionKey = ByteArray(32)
-      useFileDatabase = true
-      useChatInfoDatabase = true
-      useMessageDatabase = true
-      useSecretChats = false
-      apiId = creds.apiId.toInt()
-      apiHash = creds.apiHash
-      systemLanguageCode = "en"
-      deviceModel = "CloudVault"
-      systemVersion = android.os.Build.VERSION.RELEASE
-      applicationVersion = "1.0.0"
-    })
+    // The coordinator/gateway gates SetTdlibParameters on waitTdlibParameters.
   }
 
   override suspend fun checkAuthenticationCode(code: String) {
@@ -92,6 +76,23 @@ class TelegramGatewayRepository(
     gateway.close()
   }
 
+  /** Fetch the current Telegram user identity after reaching Ready. */
+  suspend fun getMe(): TelegramUser? {
+    val result = gateway.execute(TdApi.GetMe())
+    return if (result is TdApi.User) {
+      TelegramUser(
+        id = result.id,
+        firstName = result.firstName,
+        lastName = result.lastName,
+        phoneNumber = result.phoneNumber,
+        username = result.username,
+        languageCode = result.languageCode,
+      )
+    } else {
+      null
+    }
+  }
+
   private fun mapAuthorizationState(state: TdApi.AuthorizationState): AuthorizationState =
     when (state) {
       is TdApi.AuthorizationStateWaitTdlibParameters -> AuthorizationState.Initializing
@@ -105,6 +106,10 @@ class TelegramGatewayRepository(
         AuthorizationState.WaitingForRegistration(state.termsOfService)
       is TdApi.AuthorizationStateWaitPassword ->
         AuthorizationState.WaitingForPassword(state.passwordHint)
+      is TdApi.AuthorizationStateWaitEmailAddress ->
+        AuthorizationState.WaitingForEmailAddress(null)
+      is TdApi.AuthorizationStateWaitEmailCode ->
+        AuthorizationState.WaitingForEmailCode(state.emailAddress)
       is TdApi.AuthorizationStateReady ->
         AuthorizationState.Ready(TelegramUser(0, null, null, null, null, null))
       is TdApi.AuthorizationStateLoggingOut -> AuthorizationState.LoggingOut

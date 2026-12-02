@@ -6,7 +6,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.OnConflictStrategy
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CloudItemDao {
@@ -22,6 +21,9 @@ interface CloudItemDao {
 
   @Query("SELECT * FROM cloud_item WHERE localItemId = :id")
   suspend fun findById(id: String): CloudItemEntity?
+
+  @Query("SELECT * FROM cloud_item WHERE workspaceId = :workspaceId")
+  suspend fun findByWorkspace(workspaceId: String): List<CloudItemEntity>
 
   @Query("SELECT * FROM cloud_item WHERE telegramChatId = :chatId AND telegramMessageId = :messageId")
   suspend fun findByTelegramIdentity(chatId: Long, messageId: Long): CloudItemEntity?

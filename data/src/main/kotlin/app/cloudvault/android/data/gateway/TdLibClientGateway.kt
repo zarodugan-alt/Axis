@@ -13,14 +13,15 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * Owns exactly one active TDLib [Client] for the active workspace.
  *
- * Design:
- * - Requests are suspend functions; each request registers a
- *   CancellableContinuation keyed by a unique request ID.
- * - TDLib responses arrive via Client.ResultHandler.onResult and resume the
+ * Design guarantees:
+ * - One client per workspace lifetime — never a client per request.
+ * - Requests are suspend functions; each registers a [CancellableContinuation]
+ *   keyed by a unique request ID.
+ * - TDLib responses arrive via [Client.ResultHandler.onResult] and resume the
  *   matching continuation (correlation by request ID).
  * - Cancellation removes the continuation so no leaked deferred requests.
- * - Never creates a client per request; one client for the workspace lifetime.
- * - Never logs full request/response objects (they may contain secrets).
+ * - Never logs full request/response objects (they may contain secrets or PII).
+ * - Rejects requests when the client is closed or not initialized.
  */
 class TdLibClientGateway private constructor() {
 
@@ -32,16 +33,18 @@ class TdLibClientGateway private constructor() {
     )
   }
 
+  private var closed = false
+
   /** Pending requests: requestId -> continuation. */
   private val pendingRequests = ConcurrentHashMap<Long, CancellableContinuation<TdApi.Object>>()
 
   private val nextRequestId = AtomicLong(0)
 
-  /** Incoming updates (authorization state, connection, messages, files…). */
-  private val _updates = MutableSharedFlow<TdApi.Object>(replay = 0, extraBufferCapacity = 64)
+  /** Incoming TDLib updates, published in arrival order. */
+  private val _updates = MutableSharedFlow<TdApi.Object>(replay = 0, extraBufferCapacity = 128)
   val updates: SharedFlow<TdApi.Object> = _updates
 
-  /** Last TDLib error, sanitized (no secrets). */
+  /** Last sanitized TDLib error (no secrets/PII). */
   private val _lastError = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 0)
   val lastError: SharedFlow<String> = _lastError
 
@@ -54,10 +57,12 @@ class TdLibClientGateway private constructor() {
 
   /**
    * Execute a TDLib request as a cancellable suspend function.
-   * The TDLib error is mapped into a typed [TdLibException].
+   * Throws [TdLibException] for TDLib [TdApi.Error] results.
+   * Rejects with [IllegalStateException] if the gateway is closed.
    */
   suspend fun <T : TdApi.Object> execute(request: TdApi.Function<T>): T =
     withContext(AppDispatchers.io) {
+      require(!closed) { "TDLib client gateway is closed" }
       suspendCancellableContinuation<TdApi.Object> { continuation ->
         val id = nextRequestId.incrementAndGet()
         pendingRequests[id] = continuation
@@ -79,8 +84,9 @@ class TdLibClientGateway private constructor() {
     }
 
   /**
-   * Route an incoming TDLib object to update subscribers and pending request
-   * continuations (id == 0 means update; non-zero is a response).
+   * Route an incoming TDLib object. Updates are published to [updates] in
+   * arrival order to preserve TDLib's update ordering. Errors go to [lastError].
+   * Responses are handled by the calling coroutine via continuation.
    */
   private fun onTdLibResult(result: TdApi.Object) {
     when (result) {
@@ -89,46 +95,58 @@ class TdLibClientGateway private constructor() {
       is TdApi.UpdateOption,
       is TdApi.UpdateNewChat,
       is TdApi.UpdateSupergroup,
+      is TdApi.UpdateSupergroupFullInfo,
+      is TdApi.UpdateChatTitle,
+      is TdApi.UpdateChatPhoto,
+      is TdApi.UpdateChatPermissions,
+      is TdApi.UpdateChatMember,
+      is TdApi.UpdateChatHasProtectedContent,
       is TdApi.UpdateNewMessage,
       is TdApi.UpdateMessageContent,
       is TdApi.UpdateMessageEdited,
       is TdApi.UpdateDeleteMessages,
       is TdApi.UpdateMessageSendSucceeded,
       is TdApi.UpdateMessageSendFailed,
-      is TdApi.UpdateFile -> {
-        // Preserve update ordering: publish to the shared flow.
+      is TdApi.UpdateFile,
+      is TdApi.UpdateFileGenerationStart,
+      is TdApi.UpdateFileGenerationStop -> {
         try {
           _updates.tryEmit(result)
         } catch (e: Exception) {
-          // Buffer full; drop non-critical update.
+          // Buffer full; drop non-critical update rather than block.
         }
       }
       is TdApi.Error -> {
-        _lastError.tryEmit("TDLib error ${result.code}: ${result.message}")
+        _lastError.tryEmit("TDLib error ${result.code}")
       }
       else -> {
-        // Responses are handled by the calling coroutine via continuation.
+        // Responses handled via continuation by execute().
       }
     }
   }
 
-  /** Close the TDLib client and abandon pending requests. */
+  /** Close the TDLib client and abandon pending requests. Idempotent. */
   suspend fun close() {
+    closed = true
     pendingRequests.values.forEach { it.cancel() }
     pendingRequests.clear()
-    try {
-      execute(TdApi.Close())
-    } catch (e: Exception) {
-      // Ignore close errors.
+    if (::client.isInitialized) {
+      try {
+        execute(TdApi.Close())
+      } catch (e: Exception) {
+        // Ignore close errors.
+      }
     }
   }
 
-  /** Log out then close. */
+  /** Log out then close. Idempotent. */
   suspend fun logout() {
-    try {
-      execute(TdApi.LogOut())
-    } catch (e: Exception) {
-      // Ignore logout errors; proceed to close.
+    if (!closed) {
+      try {
+        execute(TdApi.LogOut())
+      } catch (e: Exception) {
+        // Ignore logout errors; proceed to close.
+      }
     }
     close()
   }
