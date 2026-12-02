@@ -12,11 +12,6 @@ on:
       - 'tools/tdlib/**'
       - 'tdlib-bindings/**'
   workflow_dispatch:
-    inputs:
-      tdlRevision:
-        description: 'TDLib commit SHA (default: from TDLIB_VERSION)'
-        required: false
-        default: ''
 
 env:
   TDLIB_DIR: tools/tdlib
@@ -56,10 +51,14 @@ jobs:
           >/dev/null 2>&1
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
-          cmdline-tools-version: latest
-          packages: platform-tools,ndk;23.2.8568313,cmake;3.22.1,build-tools;34.0.0,platforms;android-34
+          packages: |
+            platform-tools
+            ndk;23.2.8568313
+            cmake;3.22.1
+            build-tools;34.0.0
+            platforms;android-34
           accept-android-sdk-licenses: true
 
       - name: Create local.properties for TDLib scripts
@@ -133,10 +132,14 @@ jobs:
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
-          cmdline-tools-version: latest
-          packages: platform-tools,ndk;23.2.8568313,cmake;3.22.1,build-tools;34.0.0,platforms;android-34
+          packages: |
+            platform-tools
+            ndk;23.2.8568313
+            cmake;3.22.1
+            build-tools;34.0.0
+            platforms;android-34
           accept-android-sdk-licenses: true
 
       - name: Create local.properties
