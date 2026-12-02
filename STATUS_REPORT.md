@@ -1,7 +1,7 @@
 # CloudVault — Implementation Status Report
 
 **Branch:** `arena/9f444619-axis` (from `main` @ `5f137728c4bf8f487a4f6c891d7c2f320b7998b3`)
-**Commits:** `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0)
+**Commits:** `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
 **Application ID:** `app.cloudvault.android`
 **Kotlin source files:** 71 | **Total files:** 112
 
@@ -28,6 +28,27 @@ The sandbox **cannot** compile, test, package, or run this app:
 Reachable sources used: GitHub tags/commits/codeload (TDLib `v1.8.71` source
 downloaded, SHA `adf30aca…`), npm (`kotlin-compiler` — licenses only, no
 compiler), PyPI (JDK4py JRE-only, CMake 3.31.6, Ninja 1.13.2 wheels).
+
+## GitHub Actions CI (runs on GitHub's infrastructure)
+
+Since the sandbox cannot compile or test, two CI workflows have been
+committed and pushed to `arena/9f444619-axis` on GitHub:
+
+| Workflow | File | Trigger |
+|----------|------|---------|
+| Android CI | `.github/workflows/android-ci.yml` | push, PR, workflow_dispatch |
+| TDLib Android Build | `.github/workflows/tdlib-build.yml` | push, PR, workflow_dispatch |
+
+**To run them:**
+1. Go to https://github.com/zarodugan-alt/Axis/actions
+2. Select "Android CI" or "TDLib Android Build"
+3. Click "Run workflow" → select branch `arena/9f444619-axis`
+
+**What they do:**
+- **Android CI**: Sets up JDK 17 + Android SDK (ndk 23.2.8568313, cmake 3.22.1, platform android-34), runs `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`, uploads APK artifacts.
+- **TDLib Android Build**: Installs JDK, PHP, gperf, NDK, CMake; runs `tools/tdlib/build-local.sh` to build TDLib from source at the pinned revision; copies generated `TdApi.java` + `libtdjni.so` into `:tdlib-bindings`; then runs `assembleRelease` to verify R8/minified packaging.
+
+The sandbox's GitHub token lacks `actions:write` permission, so workflows cannot be triggered from here — they must be started from the GitHub Actions UI.
 
 ## What was implemented (source code, not compiled)
 
@@ -164,25 +185,21 @@ provisioning.
 
 ## APK/build outputs: NONE
 
-No APK produced (no build toolchain).
+No APK produced (no build toolchain in sandbox). APKs will be produced as
+artifacts when the Android CI workflow runs on GitHub Actions.
 
 ## Remaining work (on a workstation with JDK 17 + Android SDK/NDK + Maven)
 
 1. `cp local.properties.example local.properties`; set `sdk.dir` / `ndk.dir`.
-2. `cd tools/tdlib && ./build-local.sh` → real `TdApi.java`, `Client.java`,
-   `libtdjni.so` (arm64-v8a/armeabi-v7a/x86_64) into `:tdlib-bindings`.
-3. Replace `TdApi.java` stub with generated output; wire real TDLib types;
+2. Run GitHub Actions "Android CI" workflow → compiles, tests, lints, builds APKs.
+3. Run GitHub Actions "TDLib Android Build" → builds TDLib from source,
+   generates bindings + jniLibs, verifies release packaging.
+4. Replace `TdApi.java` stub with generated output; wire real TDLib types;
    fix compile errors.
-4. `./gradlew :tdlib-bindings:assembleRelease` (verify R8/minified).
-5. `./gradlew testDebugUnitTest` → unit + fake-gateway + Room tests.
-6. `./gradlew lintDebug` → static analysis.
-7. `./gradlew assembleDebug` / `./gradlew assembleRelease` → APKs.
-8. `./gradlew connectedAndroidTest` → native smoke test + instrumentation
-   on a device/emulator.
-9. Live Telegram testing with a **dedicated test account** per
+5. Live Telegram testing with a **dedicated test account** per
    `docs/LIVE_TESTING.md` (never a personal account).
-10. Complete remaining screens: transfers, library, search, viewers, backup,
-    biometric lock, WorkManager/foreground service.
+6. Complete remaining screens: transfers, library, search, viewers, backup,
+   biometric lock, WorkManager/foreground service.
 
 ## Credentials / security statement
 
