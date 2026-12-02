@@ -28,10 +28,15 @@ jobs:
 
       - name: Install Android SDK command-line tools
         run: |
+          set -x
+          which curl || echo "curl not found"
+          which unzip || echo "unzip not found"
+          which wget || echo "wget not found"
           mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
           cd "$ANDROID_SDK_ROOT/cmdline-tools"
-          curl -sL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
-          unzip -qq cmdline-tools.zip -d tmp
+          curl -sL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip && echo "curl succeeded" || echo "curl failed"
+          ls -la cmdline-tools.zip 2>&1 || echo "no zip file"
+          unzip -qq cmdline-tools.zip -d tmp && echo "unzip succeeded" || echo "unzip failed"
           mv tmp/cmdline-tools latest
           rm -rf cmdline-tools.zip tmp
           echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
