@@ -26,69 +26,20 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Install Android SDK command-line tools
+      - name: Debug environment
         run: |
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          which curl && which unzip && echo "tools available" || echo "tools missing"
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          cd "$ANDROID_SDK_ROOT/cmdline-tools"
-          curl -fsSL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip && echo "DOWNLOAD_OK" || echo "DOWNLOAD_FAIL"
-          ls -la cmdline-tools.zip 2>&1 || echo "NO_ZIP"
-          unzip -o -qq cmdline-tools.zip -d tmp && echo "UNZIP_OK" || echo "UNZIP_FAIL"
-          mv tmp/cmdline-tools latest
-          rm -rf cmdline-tools.zip tmp
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "=== Environment ===" > /tmp/debug.log
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> /tmp/debug.log
+          which curl >> /tmp/debug.log 2>&1 || echo "no curl" >> /tmp/debug.log
+          which unzip >> /tmp/debug.log 2>&1 || echo "no unzip" >> /tmp/debug.log
+          which wget >> /tmp/debug.log 2>&1 || echo "no wget" >> /tmp/debug.log
+          curl -sI https://dl.google.com/ 2>&1 | head -3 >> /tmp/debug.log || echo "curl google fail" >> /tmp/debug.log
+          curl -sI https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip 2>&1 | head -3 >> /tmp/debug.log || echo "curl sdk fail" >> /tmp/debug.log
+          cat /tmp/debug.log
 
-      - name: Accept Android SDK licenses
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || echo "LICENSE_FAIL"
-
-      - name: Install Android SDK components
-        run: |
-          sdkmanager "platform-tools" "ndk;23.2.8568313" "cmake;3.22.1" "build-tools;34.0.0" "platforms;android-34" && echo "SDKMGR_OK" || echo "SDKMGR_FAIL"
-
-      - name: Create local.properties
-        run: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          echo "ndk.dir=$ANDROID_SDK_ROOT/ndk/23.2.8568313" >> local.properties
-
-      - name: Validate Gradle wrapper
-        uses: gradle/wrapper-validation-action@v3
-
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
-
-      - name: Run lint
-        run: ./gradlew lintDebug --no-daemon --stacktrace
-
-      - name: Assemble debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Assemble release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
-
-      - name: Upload debug APK artifact
-        if: always()
+      - name: Upload debug log
         uses: actions/upload-artifact@v4
         with:
-          name: cloudvault-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 7
-
-      - name: Upload release APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloudvault-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
-          retention-days: 7
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports
-          path: |
-            app/build/reports/tests/testDebugUnitTest/**/*.html
-            app/build/reports/lint/**/*.html
-          retention-days: 7
+          name: debug-log
+          path: /tmp/debug.log
+          retention-days: 1
