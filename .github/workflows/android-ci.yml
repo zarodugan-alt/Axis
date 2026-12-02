@@ -31,7 +31,7 @@ jobs:
         with:
           cmdline-tools-version: latest
           packages: platform-tools,ndk;23.2.8568313,cmake;3.22.1,build-tools;34.0.0,platforms;android-34
-          accept-licenses: true
+          accept-android-sdk-licenses: true
 
       - name: Accept Android SDK licenses
         run: |
@@ -107,7 +107,7 @@ jobs:
         with:
           cmdline-tools-version: latest
           packages: platform-tools,build-tools;34.0.0,platforms;android-34
-          accept-licenses: true
+          accept-android-sdk-licenses: true
 
       - name: Create local.properties
         run: echo "sdk.dir=/usr/local/lib/android-sdk" > local.properties
