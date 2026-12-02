@@ -9,6 +9,7 @@ on:
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m"
+  ANDROID_SDK_ROOT: /usr/local/lib/android-sdk
 
 jobs:
   setup-and-test:
@@ -16,38 +17,33 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          sdk-path: /usr/local/lib/android-sdk
-          cmdline-tools: latest
-          platform-tools: latest
-          build-tools: 34.0.0
-          platforms: android-34
-          ndk: 23.2.8568313
-          cmake: 3.22.1
-          extras: android-m2repository,google-m2repository
+          cmdline-tools-version: latest
+          packages: platform-tools,ndk;23.2.8568313,cmake;3.22.1,build-tools;34.0.0,platforms;android-34
+          accept-licenses: true
 
       - name: Accept Android SDK licenses
         run: |
-          mkdir -p /usr/local/lib/android-sdk/licenses
-          echo "d56f5187479451eabf01fb78af6dfcb131a6481e" > /usr/local/lib/android-sdk/licenses/android-sdk-license
-          echo "84831b9409646a918e30573bab4c9c91346d8abd" > /usr/local/lib/android-sdk/licenses/android-sdk-preview-license
+          mkdir -p "$ANDROID_SDK_ROOT/licenses"
+          echo "d56f5187479451eabf01fb78af6dfcb131a6481e" > "$ANDROID_SDK_ROOT/licenses/android-sdk-license"
+          echo "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_SDK_ROOT/licenses/android-sdk-preview-license"
         shell: bash
 
       - name: Create local.properties
         run: |
-          echo "sdk.dir=/usr/local/lib/android-sdk" > local.properties
-          echo "ndk.dir=/usr/local/lib/android-sdk/ndk/23.2.8568313" >> local.properties
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          echo "ndk.dir=$ANDROID_SDK_ROOT/ndk/23.2.8568313" >> local.properties
 
       - name: Validate Gradle wrapper
         uses: gradle/wrapper-validation-action@v3
@@ -65,24 +61,24 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v4
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: cloudvault-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 
       - name: Upload release APK artifact
-        uses: actions/upload-artifact@v4
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: cloudvault-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 7
 
       - name: Upload test reports
-        uses: actions/upload-artifact@v4
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: test-reports
           path: |
@@ -97,23 +93,21 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          sdk-path: /usr/local/lib/android-sdk
-          cmdline-tools: latest
-          platform-tools: latest
-          build-tools: 34.0.0
-          platforms: android-34
+          cmdline-tools-version: latest
+          packages: platform-tools,build-tools;34.0.0,platforms;android-34
+          accept-licenses: true
 
       - name: Create local.properties
         run: echo "sdk.dir=/usr/local/lib/android-sdk" > local.properties
