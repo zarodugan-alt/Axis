@@ -66,8 +66,9 @@ jobs:
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew compileDebugKotlin --no-daemon --stacktrace --debug 2>&1 || true
+          ./gradlew compileDebugKotlin --no-daemon --stacktrace > /tmp/compile-output.txt 2>&1 || true
           echo "=== Compile exit code: $? ==="
+          cat /tmp/compile-output.txt
 
       - name: Upload compile output
         if: always()
