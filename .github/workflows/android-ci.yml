@@ -117,18 +117,24 @@ jobs:
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
           if [ $GRADLE_EXIT -ne 0 ]; then
-            echo "::group::Gradle error lines"
-            grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile" /tmp/assemble-debug-output.txt | head -20 | while read line; do
-              echo "::error file=assemble-debug-output.txt,line=1::${line:0:200}"
-            done
-            echo "::endgroup::"
-            echo "::group::Last 50 lines of output"
-            tail -50 /tmp/assemble-debug-output.txt | while read line; do
-              echo "::error file=assemble-debug-output.txt,line=1::${line:0:200}"
-            done
+            echo "::error file=assemble-debug-output.txt,line=1::Gradle assembleDebug failed with exit code $GRADLE_EXIT"
+            # Save error output to workspace file so it can be committed and inspected
+            cp /tmp/assemble-debug-output.txt assemble-error.log
+            echo "::group::Assemble error saved to assemble-error.log"
+            head -100 assemble-error.log
             echo "::endgroup::"
           fi
           exit $GRADLE_EXIT
+
+      - name: Commit assemble error log
+        if: failure()
+        run: |
+          cp /tmp/assemble-debug-output.txt assemble-error.log
+          git config user.email "ci@cloudvault.local"
+          git config user.name "GitHub Actions"
+          git add assemble-error.log
+          git commit -m "debug: save assembleDebug error output" || true
+          git push origin "$GITHUB_REF_NAME" || true
 
       - name: Upload assemble debug output
         if: always()
