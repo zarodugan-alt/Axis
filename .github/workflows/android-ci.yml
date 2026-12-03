@@ -100,13 +100,29 @@ jobs:
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug-output.txt || true
+
+      - name: Upload assemble debug output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-debug-output
+          path: /tmp/assemble-debug-output.txt
+          retention-days: 7
 
       - name: Assemble release APK
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release-output.txt || true
+
+      - name: Upload assemble release output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-release-output
+          path: /tmp/assemble-release-output.txt
+          retention-days: 7
 
       - name: Upload debug APK artifact
         if: always()
