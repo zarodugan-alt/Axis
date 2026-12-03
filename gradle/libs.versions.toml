@@ -178,6 +178,9 @@ media3-datasource = { group = "androidx.media3", name = "media3-datasource", ver
 # --- Biometric ---
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
+# --- Window ---
+androidx-window-manager = { group = "androidx.window", name = "window-manager", version.ref = "androidxWindowManager" }
+
 # --- Kotlin stdlib / coroutines / serialization ---
 kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib-jdk8", version.ref = "kotlin" }
 kotlin-stdlib-common = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib-common", version.ref = "kotlin" }

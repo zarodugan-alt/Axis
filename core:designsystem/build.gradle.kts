@@ -22,7 +22,6 @@ android {
   }
 
   composeOptions {
-    kotlinCompilerExtensionVersion = libs.versions.kotlin
   }
 
   compileOptions {

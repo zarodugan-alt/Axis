@@ -43,7 +43,7 @@ dependencies {
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
   api(libs.kotlinx.coroutines.android)
-  api(libs.androidx.work.runtimeKtx)
+  api(libs.androidx.workKtx)
   api(libs.androidx.lifecycle.runtimeCompose)
 
   implementation(libs.hilt.android)
