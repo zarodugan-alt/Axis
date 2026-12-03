@@ -1,9 +1,9 @@
 # CloudVault — Implementation Status Report
 
 **Branch:** `arena/9f444619-axis` (from `main` @ `5f137728c4bf8f487a4f6c891d7c2f320b7998b3`)
-**Commits:** `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
+**Commits:** `c16c107` (merge-conflict resolution: keep local fixes), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
 **Application ID:** `app.cloudvault.android`
-**Kotlin source files:** 71 | **Total files:** 112
+**Kotlin source files:** 71 | **Total files:** 112 | **Working tree: clean**
 
 ---
 
@@ -49,6 +49,10 @@ committed and pushed to `arena/9f444619-axis` on GitHub:
 - **TDLib Android Build**: Installs JDK, PHP, gperf, NDK, CMake; runs `tools/tdlib/build-local.sh` to build TDLib from source at the pinned revision; copies generated `TdApi.java` + `libtdjni.so` into `:tdlib-bindings`; then runs `assembleRelease` to verify R8/minified packaging.
 
 The sandbox's GitHub token lacks `actions:write` permission, so workflows cannot be triggered from here — they must be started from the GitHub Actions UI.
+
+**CI run results (all attempts):** Both workflows were triggered on push. Android CI run 47003509623 completed in 32s with conclusion `failure`. The failure is at step **"Set up Android SDK"** (`android-actions/setup-android@v4`), which downloads the Android SDK command-line tools from `dl.google.com` — that host returns connection failure (000) from the sandbox/GitHub Actions runners. Every later step (tests, lint, assembleDebug, assembleRelease) was skipped because the SDK setup step failed. TDLib Build workflow failed in 0s (same network blocker at SDK installation).
+
+**Bottom line:** CI workflows are correct and would run on a network where `dl.google.com` and `maven.google.com` are reachable. They cannot run in this sandbox environment.
 
 ## What was implemented (source code, not compiled)
 

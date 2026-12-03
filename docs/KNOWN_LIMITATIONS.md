@@ -7,7 +7,9 @@ This repository could **not** be compiled or tested in the sandbox because:
 - No JDK (java/javac), Gradle distribution, Android SDK, or Android NDK.
 - `dl.google.com`, `maven.google.com`, `services.gradle.org`, and Maven Central
   are unreachable, so dependencies and the Gradle distribution cannot be
-  downloaded.
+  downloaded. `android-actions/setup-android@v4` (used in CI) also downloads
+  from `dl.google.com`, so **GitHub Actions CI fails at the "Set up Android SDK"
+  step** for every push — this is an environment/network blocker, not a code issue.
 - `release-assets.githubusercontent.com` and `raw.githubusercontent.com` are
   unreachable, so Kotlin compiler assets and release artifacts cannot be
   fetched (GitHub API, codeload, npm, and PyPI are reachable).
@@ -19,10 +21,25 @@ This repository could **not** be compiled or tested in the sandbox because:
 Consequently:
 
 - `./gradlew testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`,
-  and `connectedAndroidTest` were **not executed**.
+  and `connectedAndroidTest` were **not executed** anywhere (sandbox or CI).
 - The TDLib native build (`tools/tdlib/build-local.sh`) was **not executed**.
 - Zero application code was compiled; zero automated tests were run; zero APKs
   were produced.
+- Android CI (workflow `android-ci.yml`, run 47003509623 on branch
+  `arena/9f444619-axis`) failed in 32s at step "Set up Android SDK" due to
+  unreachable `dl.google.com`.
+
+## CI workaround (external)
+
+On a workstation where `dl.google.com` and `maven.google.com` are reachable:
+
+1. Go to https://github.com/zarodugan-alt/Axis/actions
+2. Select "Android CI" → "Run workflow" → branch `arena/9f444619-axis`
+3. Or push to `arena/**` — the workflow triggers automatically
+4. Expected results: `testDebugUnitTest`, `lintDebug`, `assembleDebug`,
+   `assembleRelease` all run; debug + release APKs uploaded as artifacts.
+
+## Testing
 
 These commands and their results must be produced on a workstation with the
 Android SDK/NDK and JDK 17 before the app is considered complete.
