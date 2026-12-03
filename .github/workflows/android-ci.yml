@@ -117,11 +117,10 @@ jobs:
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
           echo "ASSEMBLE_DEBUG_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
-          # Capture key lines as warnings regardless of exit code for diagnosis
-          grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile\|up-to-date\|no source\|skipped" /tmp/assemble-debug-output.txt | head -20 | while read line; do
+          # Unconditionally capture last 30 lines as warnings for diagnosis
+          tail -30 /tmp/assemble-debug-output.txt | while read line; do
             echo "::warning::${line:0:200}"
           done
-          # Do NOT exit with Gradle code so annotations are processed; verification step below will fail if no APK
 
       - name: Assemble release APK
         run: |
@@ -131,10 +130,9 @@ jobs:
           GRADLE_EXIT=$?
           cat /tmp/assemble-release-output.txt
           echo "ASSEMBLE_RELEASE_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
-          if [ $GRADLE_EXIT -ne 0 ]; then
-            echo "::error::Gradle assembleRelease failed with exit code $GRADLE_EXIT"
-          fi
-          # Do NOT exit with Gradle code; verification step below will fail if no APK
+          tail -30 /tmp/assemble-release-output.txt | while read line; do
+            echo "::warning::${line:0:200}"
+          done
 
       - name: Verify APKs produced
         run: |
