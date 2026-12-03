@@ -100,12 +100,6 @@ compileSdk = "34"
 minSdk = "24"
 targetSdk = "34"
 
-[bundles]
-androidx-compose-ui-test = [
-  "androidx-compose-ui-test",
-  "androidx-compose-ui-testManifest",
-]
-
 [libraries]
 # --- AndroidX core ---
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidxActivity" }
