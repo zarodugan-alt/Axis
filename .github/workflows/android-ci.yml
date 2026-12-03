@@ -116,6 +116,11 @@ jobs:
           echo "::group::Assemble debug output"
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
+          if [ $GRADLE_EXIT -ne 0 ]; then
+            grep -i "error\|exception\|what went wrong\|could not\|failed to\|Caused by" /tmp/assemble-debug-output.txt | head -10 | while read line; do
+              echo "::error::${line:0:150}"
+            done
+          fi
           exit $GRADLE_EXIT
 
       - name: Upload assemble debug output
