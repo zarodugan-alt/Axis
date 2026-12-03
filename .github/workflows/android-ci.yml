@@ -97,7 +97,7 @@ jobs:
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug-output.txt || true
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug-output.txt
 
       - name: Upload assemble debug output
         if: always()
@@ -111,7 +111,7 @@ jobs:
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release-output.txt || true
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release-output.txt
 
       - name: Upload assemble release output
         if: always()
