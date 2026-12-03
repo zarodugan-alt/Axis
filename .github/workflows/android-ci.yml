@@ -113,7 +113,9 @@ jobs:
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
+          echo "::group::Assemble debug output"
           cat /tmp/assemble-debug-output.txt
+          echo "::endgroup::"
           exit $GRADLE_EXIT
 
       - name: Upload assemble debug output
