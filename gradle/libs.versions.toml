@@ -206,13 +206,6 @@ android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", ve
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 android-desugarJdkLibs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "androidDesugarJdkLibs" }
 androidx-lint-gradle = { group = "com.android.tools.lint", name = "lint-gradle", version.ref = "androidxLintGradle" }
-dependency-guard = { group = "com.github.ben-manes.dependencyguard", name = "dependency-guard-gradle-plugin", version.ref = "dependencyGuard" }
-spotless-plugin = { group = "com.diffplug.spotless", name = "spotless-gradle-plugin", version.ref = "spotless" }
-detekt-plugin = { group = "io.gitlab.arturbosch.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
-detekt-formatting = { group = "io.gitlab.arturbosch.detekt", name = "detekt-formatting", version.ref = "detekt" }
-ktlint-plugin = { group = "org.jlleitschuh.gradle", name = "ktlint-gradle", version.ref = "ktlint" }
-roborazzi-plugin = { group = "io.github.takusan23", name = "roborazzi-gradle-plugin", version.ref = "roborazzi" }
-google-oss-plugin = { group = "com.github.googleandroid", name = "android-license-plugin", version.ref = "googleOssPlugin" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
