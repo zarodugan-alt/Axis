@@ -119,11 +119,13 @@ jobs:
           if [ $GRADLE_EXIT -ne 0 ]; then
             echo "::group::Gradle error lines"
             grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile" /tmp/assemble-debug-output.txt | head -20 | while read line; do
-              echo "::error::${line:0:200}"
+              echo "::error file=assemble-debug-output.txt,line=1::${line:0:200}"
             done
             echo "::endgroup::"
             echo "::group::Last 50 lines of output"
-            tail -50 /tmp/assemble-debug-output.txt
+            tail -50 /tmp/assemble-debug-output.txt | while read line; do
+              echo "::error file=assemble-debug-output.txt,line=1::${line:0:200}"
+            done
             echo "::endgroup::"
           fi
           exit $GRADLE_EXIT
