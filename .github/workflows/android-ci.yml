@@ -151,6 +151,17 @@ jobs:
           fi
           exit $MISSING
 
+      - name: Post assemble error to issue
+        if: failure()
+        run: |
+          ERROR_OUTPUT=$(cat /tmp/assemble-debug-output.txt 2>/dev/null | head -200)
+          RELEASE_OUTPUT=$(cat /tmp/assemble-release-output.txt 2>/dev/null | head -200)
+          BODY="## Assemble Debug Failure\n\n\`\`\`\n$ERROR_OUTPUT\n\`\`\`\n\n## Assemble Release Output\n\n\`\`\`\n$RELEASE_OUTPUT\n\`\`\`"
+          curl -s -X POST "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues" \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -d "{\"title\":\"assembleDebug failure - $(date +%Y-%m-%d_%H-%M-%S)\",\"body\":\"$BODY\"}" > /dev/null || true
+
       - name: Upload assemble release output
         if: always()
         uses: actions/upload-artifact@v4
