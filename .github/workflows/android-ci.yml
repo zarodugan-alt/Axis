@@ -54,11 +54,33 @@ jobs:
       - name: Validate Gradle wrapper
         uses: gradle/wrapper-validation-action@v3
 
+      - name: Compile debug Kotlin
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew compileDebugKotlin --no-daemon --stacktrace 2>&1 | tee /tmp/compile-output.txt
+
+      - name: Upload compile output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-output
+          path: /tmp/compile-output.txt
+          retention-days: 7
+
       - name: Run unit tests
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew testDebugUnitTest --no-daemon --stacktrace --info
+          ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test-output.txt
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: /tmp/test-output.txt
+          retention-days: 7
 
       - name: Run lint
         run: |
@@ -89,14 +111,4 @@ jobs:
         with:
           name: cloudvault-release-apk
           path: app/build/outputs/apk/release/app-release.apk
-          retention-days: 7
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports
-          path: |
-            app/build/reports/tests/testDebugUnitTest/**/*.html
-            app/build/reports/lint/**/*.html
           retention-days: 7
