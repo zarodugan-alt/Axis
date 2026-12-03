@@ -3,14 +3,6 @@ buildscript {
     classpath(libs.android.gradle.plugin)
     classpath(libs.kotlin.gradle.plugin)
     classpath(libs.android.desugarJdkLibs)
-    classpath(libs.androidx.lint.gradle)
-    classpath(libs.dependency.guard)
-    classpath(libs.spotless.plugin)
-    classpath(libs.detekt.plugin)
-    classpath(libs.detekt.formatting)
-    classpath(libs.ktlint.plugin)
-    classpath(libs.roborazzi.plugin)
-    classpath(libs.google.oss.plugin)
   }
 }
 
