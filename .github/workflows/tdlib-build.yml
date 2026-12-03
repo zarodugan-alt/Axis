@@ -53,3 +53,15 @@ jobs:
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           chmod +x build-local.sh
           ./build-local.sh
+
+      - name: Upload TDLib bindings artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tdlib-bindings
+          path: |
+            tdlib-bindings/src/main/java/org/drinkless/tdlib/TdApi.java
+            tdlib-bindings/src/main/java/org/drinkless/tdlib/Client.java
+            tdlib-bindings/src/main/jniLibs/**/libtdjni.so
+            tdlib-bindings/src/main/assets/tdlib.version
+          retention-days: 7
