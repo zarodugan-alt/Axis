@@ -53,6 +53,7 @@ jobs:
 
       - name: Compile debug Kotlin
         run: |
+          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew compileDebugKotlin --no-daemon --stacktrace 2>&1 | tee /tmp/compile-output.txt
@@ -67,6 +68,7 @@ jobs:
 
       - name: Run unit tests
         run: |
+          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test-output.txt
@@ -81,6 +83,7 @@ jobs:
 
       - name: Run lint
         run: |
+          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint-output.txt || true
@@ -95,6 +98,7 @@ jobs:
 
       - name: Assemble debug APK
         run: |
+          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug-output.txt
@@ -109,6 +113,7 @@ jobs:
 
       - name: Assemble release APK
         run: |
+          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release-output.txt

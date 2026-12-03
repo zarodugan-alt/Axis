@@ -28,7 +28,6 @@ android {
         getDefaultProguardFile("proguard-android-optimize.txt"),
         file("proguard-rules.pro")
       )
-      signingConfig = signingConfigs.getByName("debug")
     }
     debug {
       isMinifyEnabled = false
@@ -49,7 +48,6 @@ android {
   }
 
   composeOptions {
-    kotlinCompilerExtensionVersion = libs.versions.kotlin
   }
 
   packaging {
@@ -90,7 +88,7 @@ dependencies {
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.savedstate.compose)
-  implementation(libs.androidx.window.core)
+  implementation(libs.androidx.windowManager)
 
   implementation(libs.hilt.android)
   implementation(libs.hilt.ext.lifecycle.viewModelCompose)
@@ -112,7 +110,6 @@ dependencies {
   debugImplementation(libs.androidx.test.runner)
   debugImplementation(libs.androidx.test.rules)
   debugImplementation(libs.androidx.test.ext)
-  debugImplementation(libs.androidx.compose.ui.test)
   debugImplementation(libs.androidx.lifecycle.runtimeTesting)
   debugImplementation(libs.turbine)
   debugImplementation(libs.robolectric)
