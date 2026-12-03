@@ -22,7 +22,7 @@
 # NOTE: This script cannot run in the current sandbox (no JDK/Android SDK/NDK/
 # PHP/gperf, and dl.google.com is unreachable). Run it on a workstation with
 # the Android SDK/NDK installed.
-set -euxo pipefail
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -175,6 +175,3 @@ cleanup
 
 log "TDLib Android build complete. Next: ./gradlew :app:assembleRelease"
 log "Note: This script can also run in GitHub Actions via .github/workflows/tdlib-build.yml (triggered on push to tools/tdlib/** or tdlib-bindings/**)"
-# Trigger TDLib build
-
-# Trigger TDLib build with artifact upload
