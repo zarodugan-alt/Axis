@@ -117,9 +117,9 @@ jobs:
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
           if [ $GRADLE_EXIT -ne 0 ]; then
-            echo "::error file=assemble-debug-output.txt,line=1::Gradle assembleDebug failed with exit code $GRADLE_EXIT"
+            echo "::error::Gradle assembleDebug failed with exit code $GRADLE_EXIT"
             grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile" /tmp/assemble-debug-output.txt | head -20 | while read line; do
-              echo "::error file=assemble-debug-output.txt,line=1::${line:0:200}"
+              echo "::error::${line:0:200}"
             done
           fi
           # Do NOT exit with Gradle code so annotations are processed; verification step below will fail if no APK
@@ -132,7 +132,7 @@ jobs:
           GRADLE_EXIT=$?
           cat /tmp/assemble-release-output.txt
           if [ $GRADLE_EXIT -ne 0 ]; then
-            echo "::error file=assemble-release-output.txt,line=1::Gradle assembleRelease failed with exit code $GRADLE_EXIT"
+            echo "::error::Gradle assembleRelease failed with exit code $GRADLE_EXIT"
           fi
           # Do NOT exit with Gradle code; verification step below will fail if no APK
 
@@ -142,11 +142,11 @@ jobs:
           RELEASE_APK=app/build/outputs/apk/release/app-release.apk
           MISSING=0
           if [ ! -f "$DEBUG_APK" ]; then
-            echo "::error file=$DEBUG_APK,line=1::Debug APK not found at $DEBUG_APK"
+            echo "::error::Debug APK not found at $DEBUG_APK"
             MISSING=1
           fi
           if [ ! -f "$RELEASE_APK" ]; then
-            echo "::error file=$RELEASE_APK,line=1::Release APK not found at $RELEASE_APK"
+            echo "::error::Release APK not found at $RELEASE_APK"
             MISSING=1
           fi
           exit $MISSING
