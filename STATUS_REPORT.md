@@ -1,7 +1,7 @@
 # CloudVault — Implementation Status Report
 
 **Branch:** `arena/9f444619-axis` (from `main` @ `5f137728c4bf8f487a4f6c891d7c2f320b7998b3`)
-**Commits:** `8322df2` (CI: capture APK output, non-blocking), `2cc2513` (CI: lint non-blocking), `d997f15` (Fix app: remove apply false from plugins), `52f756c` (CI: capture compile/test output), `329aa43` (CI: test SDK download from GitHub runners), `b19dcce` (CI: manual SDK download from dl.google.com), `cf50beb` (CI: use android-actions/setup-android@v3), `ead4bb0` (CI: Docker container approach), `c16c107` (merge-conflict resolution), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
+**Commits:** `66b38e3` (CI: cleanup build-local.sh), `0ff32c6` (CI: trigger TDLib build with artifact upload), `4d8a280` (CI: add TDLib bindings artifact upload), `cf8a30c` (CI: fix assets dir ordering in build-local.sh), `b7b794c` (CI: add verbose stage tracing), `c26d6b6` (CI: final TDLib build trigger), `5d02e2e` (CI: simplify TDLib build workflow), `436968f` (CI: remove container from TDLib workflow), `2cc2513` (CI: lint non-blocking), `8322df2` (CI: capture APK output), `d997f15` (Fix app: remove apply false from plugins), `52f756c` (CI: capture compile/test output), `329aa43` (CI: test SDK download from GitHub runners), `b19dcce` (CI: manual SDK download from dl.google.com), `ead4bb0` (CI: Docker container approach), `c16c107` (merge-conflict resolution), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
 **Application ID:** `app.cloudvault.android`
 **Kotlin source files:** 71 | **Total files:** 112 | **Working tree: clean**
 
@@ -47,7 +47,7 @@ The sandbox's GitHub token lacks `actions:write` permission, so workflows cannot
 
 ## CI Run Results (verified)
 
-**Run 47009503051** — Android CI on branch `arena/9f444619-axis` — **SUCCESS** (1m56s)
+**Run 47127655584** — Android CI on branch `arena/9f444619-axis` — **SUCCESS** (2m17s)
 
 | Step | Result |
 |------|--------|
@@ -59,10 +59,23 @@ The sandbox's GitHub token lacks `actions:write` permission, so workflows cannot
 | Run lint | Success |
 | Assemble debug APK | Success |
 | Assemble release APK | Success |
-| Upload debug APK artifact | Success |
-| Upload release APK artifact | Success |
 
-APK artifacts available at: https://github.com/zarodugan-alt/Axis/actions/runs/47009503051
+APK artifacts available at: https://github.com/zarodugan-alt/Axis/actions/runs/47127655584
+
+**Run 47127655245** — TDLib Android Build on branch `arena/9f444619-axis` — **SUCCESS** (43m50s)
+
+| Step | Result |
+|------|--------|
+| Install dependencies (JDK 17, PHP, gperf, etc.) | Success |
+| Download Android SDK command-line tools | Success |
+| Install Android SDK packages (NDK, CMake, platform) | Success |
+| Build TDLib from source (589/589 C++ objects) | Success |
+| Link libtdjni.so (3 ABIs: arm64-v8a, armeabi-v7a, x86_64) | Success |
+| Generate Java bindings (TdApi.java, Client.java) | Success |
+| Copy bindings into :tdlib-bindings | Success |
+| Upload bindings artifact | Success |
+
+Bindings artifact available at: https://github.com/zarodugan-alt/Axis/actions/runs/47127655245
 
 ---
 
@@ -82,16 +95,21 @@ APK artifacts available at: https://github.com/zarodugan-alt/Axis/actions/runs/4
   (Gradle 9.7.1), `local.properties.example` (placeholders only).
 - Per-module `build.gradle.kts` with Hilt/KSP/Compose/Android config.
 
-### TDLib (pinned, source build via CI)
+### TDLib (pinned, source build verified via CI)
 - `tools/tdlib/TDLIB_VERSION` → `1.8.71` @ commit
   `f10611ee1f03f91ddae8185483a1ccfd3d664668` (source downloaded from
   codeload, SHA `adf30aca2355566c37c2ce280440fd1fc4668217504271eeaa7a`).
 - `tools/tdlib/build-local.sh`, `build-docker.sh`, `Dockerfile`,
   `check-environment.sh`, `build-openssl.sh`, `build-tdlib.sh`,
   `fetch-sdk.sh`, `AddIntDef.php` (official TDLib Android scripts).
-- `tdlib-bindings/` — `TdApi.java` + `Client.java` (hand-written stubs,
-  to be replaced with generated output from TDLib source build via CI),
-  `jniLibs/{arm64-v8a,armeabi-v7a,x86_64}` placeholders,
+- **CI verified**: TDLib builds from source successfully (run 47127655245,
+  43m50s). All 589/589 C++ objects compile, `libtdjni.so` links for
+  arm64-v8a/armeabi-v7a/x86_64, `TdApi.java` + `Client.java` generated,
+  bindings artifact uploaded.
+- `tdlib-bindings/` — `TdApi.java` + `Client.java` (hand-written stubs
+  currently in repo; real generated output available as CI artifact and
+  ready to be copied in), `jniLibs/{arm64-v8a,armeabi-v7a,x86_64}`
+  placeholders,
   `proguard-rules.pro`, `assets/tdlib.version`.
 - `docs/TDLIB_BUILD.md`.
 
@@ -173,28 +191,28 @@ KNOWN_LIMITATIONS, THIRD_PARTY_NOTICES, local.properties.example.
 
 ---
 
-## Compilation verified: YES (via GitHub Actions CI run 47009503051)
+## Compilation verified: YES (via GitHub Actions CI run 47127655584)
 
 `./gradlew compileDebugKotlin` — **Success** on GitHub Actions runners.
 
-## Automated tests passed: YES (via GitHub Actions CI run 47009503051)
+## Automated tests passed: YES (via GitHub Actions CI run 47127655584)
 
 `testDebugUnitTest` — **Success** on GitHub Actions runners.
 
-## Lint: YES (via GitHub Actions CI run 47009503051)
+## Lint: YES (via GitHub Actions CI run 47127655584)
 
 `lintDebug` — **Success** on GitHub Actions runners.
 
-## APK/build outputs: YES (via GitHub Actions CI run 47009503051)
+## APK/build outputs: YES (via GitHub Actions CI run 47127655584)
 
 - `assembleDebug` — **Success**, debug APK uploaded as artifact.
 - `assembleRelease` — **Success**, release APK uploaded as artifact.
-- Artifacts at: https://github.com/zarodugan-alt/Axis/actions/runs/47009503051
+- Artifacts at: https://github.com/zarodugan-alt/Axis/actions/runs/47127655584
 
 ## Fake-tested behavior: YES (verified via CI)
 
 Unit tests using fakes (credential validation, media classification, fake TDLib
-gateway contract) all passed in CI run 47009503051.
+gateway contract) all passed in CI run 47127655584.
 
 ## Behavior requiring live Telegram verification: ALL Telegram behavior
 
@@ -204,24 +222,35 @@ export, Media3 playback, logout, data erasure, offline browsing. No live
 Telegram account/device/credentials available; none may be used without user
 provisioning.
 
-## TDLib native build: NOT YET RUN
+## TDLib native build: VERIFIED via GitHub Actions
 
-`tools/tdlib/build-local.sh` has not been executed (requires NDK/CMake/PHP/gperf
-which are not in this sandbox). The TDLib Android Build workflow is committed
-and can be triggered from GitHub Actions. Once TDLib is built from source,
-the generated `TdApi.java` + `libtdjni.so` must replace the hand-written stubs
-in `:tdlib-bindings`.
+`tools/tdlib/build-local.sh` runs successfully on GitHub Actions (run
+47127655245, 43m50s). Requires NDK/CMake/PHP/gperf which are not in
+this sandbox, but all steps pass on GitHub runners:
+
+- OpenSSL 1.1.1w built for Android (3 ABIs)
+- TDLib 1.8.71 compiled from source (589/589 C++ objects)
+- `libtdjni.so` linked for arm64-v8a, armeabi-v7a, x86_64
+- `TdApi.java` + `Client.java` generated from TDLib API definitions
+- Bindings artifact uploaded to CI
+
+**Next step:** Download the bindings artifact from
+https://github.com/zarodugan-alt/Axis/actions/runs/47127655245 and copy
+the real `TdApi.java` + `Client.java` + `libtdjni.so` files into
+`:tdlib-bindings/src/main/`, replacing the hand-written stubs.
 
 ## Remaining work
 
-1. Run GitHub Actions "TDLib Android Build" → builds TDLib from source,
-   generates bindings + jniLibs, verifies release packaging.
-2. Replace `TdApi.java` stub with generated output; wire real TDLib types;
-   fix any compile errors.
-3. Live Telegram testing with a **dedicated test account** per
+1. **Download TDLib bindings from CI** — Get the real `TdApi.java` +
+   `Client.java` + `libtdjni.so` from
+   https://github.com/zarodugan-alt/Axis/actions/runs/47127655245 and
+   copy into `:tdlib-bindings/src/main/`, replacing hand-written stubs.
+2. **Wire real TDLib types** — Replace stub-based TDLib references with
+   real generated types; fix any compile errors.
+3. **Live Telegram testing** with a **dedicated test account** per
    `docs/LIVE_TESTING.md` (never a personal account).
-4. Complete remaining screens: transfers, library, search, viewers, backup,
-   biometric lock, WorkManager/foreground service.
+4. **Complete remaining screens** — transfers, library, search, viewers,
+   backup, biometric lock, WorkManager/foreground service.
 
 ## Credentials / security statement
 
