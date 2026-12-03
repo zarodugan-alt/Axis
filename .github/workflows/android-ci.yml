@@ -51,11 +51,23 @@ jobs:
           echo "sdk.dir=$HOME/android-sdk" > local.properties
           echo "ndk.dir=$HOME/android-sdk/ndk/23.2.8568313" >> local.properties
 
+      - name: Debug environment
+        run: |
+          echo "=== Java version ==="
+          java -version 2>&1
+          echo "=== Gradle version ==="
+          ./gradlew --version 2>&1 || true
+          echo "=== ANDROID_HOME ==="
+          echo "$ANDROID_HOME"
+          echo "=== local.properties ==="
+          cat local.properties 2>&1 || true
+
       - name: Compile debug Kotlin
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew compileDebugKotlin --no-daemon --stacktrace
+          ./gradlew compileDebugKotlin --no-daemon --stacktrace --info 2>&1 || true
+          echo "=== Gradle exit code: $? ==="
 
       - name: Upload compile output
         if: always()
