@@ -22,7 +22,7 @@
 # NOTE: This script cannot run in the current sandbox (no JDK/Android SDK/NDK/
 # PHP/gperf, and dl.google.com is unreachable). Run it on a workstation with
 # the Android SDK/NDK installed.
-set -euo pipefail
+set -euxo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -43,6 +43,8 @@ OPENSSL_VERSION="${OPENSSL_VERSION:-OpenSSL_1_1_1w}"
 log() { echo "[build-local] $*"; }
 
 fail() { echo "[build-local] ERROR: $*" >&2; exit 1; }
+
+echo "[build-local] STAGE: prerequisites check starting"
 
 # ---------------------------------------------------------------------------
 # 1. Check prerequisites
@@ -77,6 +79,8 @@ download_tdlib() {
   log "TDLib source extracted to $WORK_DIR/$TDLIB_SRC_DIR"
 }
 
+echo "[build-local] STAGE: copy scripts starting"
+
 # ---------------------------------------------------------------------------
 # 3. Copy official Android build scripts into the TDLib tree
 # ---------------------------------------------------------------------------
@@ -101,6 +105,8 @@ build_openssl() {
   log "OpenSSL built at $WORK_DIR/$TDLIB_SRC_DIR/example/android/openssl"
 }
 
+echo "[build-local] STAGE: build tdlib starting"
+
 # ---------------------------------------------------------------------------
 # 5. Build TDLib + generate Java bindings + native libs (official script)
 # ---------------------------------------------------------------------------
@@ -118,6 +124,8 @@ build_tdlib() {
     || fail "TDLib build failed"
   log "TDLib built at $WORK_DIR/$TDLIB_SRC_DIR/example/android/tdlib"
 }
+
+echo "[build-local] STAGE: install bindings starting"
 
 # ---------------------------------------------------------------------------
 # 6. Copy bindings + jniLibs into the Gradle module
