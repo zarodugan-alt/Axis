@@ -147,6 +147,8 @@ install_bindings() {
     local src_so="$WORK_DIR/$TDLIB_SRC_DIR/example/android/tdlib/libs/$abi/libtdjni.so"
     [ -f "$src_so" ] || fail "libtdjni.so not found for $abi"
     cp "$src_so" "$abi_dir/libtdjni.so"
+    # Strip debug symbols to reduce artifact size (standard for release builds)
+    strip --strip-unneeded "$abi_dir/libtdjni.so" || log "Warning: strip failed for $abi"
   done
 
   # Add a marker so the build can verify the pinned revision.
