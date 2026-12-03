@@ -150,7 +150,6 @@ install_bindings() {
   done
 
   # Add a marker so the build can verify the pinned revision.
-  echo "TDLIB_REVISION=$TDLIB_VERSION" > "$BINDINGS_MODULE/src/main/assets/tdlib.version"
   mkdir -p "$BINDINGS_MODULE/src/main/assets"
   echo "TDLIB_REVISION=$TDLIB_VERSION" > "$BINDINGS_MODULE/src/main/assets/tdlib.version"
 
