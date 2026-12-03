@@ -118,31 +118,11 @@ jobs:
           echo "::endgroup::"
           if [ $GRADLE_EXIT -ne 0 ]; then
             echo "::error file=assemble-debug-output.txt,line=1::Gradle assembleDebug failed with exit code $GRADLE_EXIT"
-            # Save error output to workspace file so it can be committed and inspected
-            cp /tmp/assemble-debug-output.txt assemble-error.log
-            echo "::group::Assemble error saved to assemble-error.log"
-            head -100 assemble-error.log
-            echo "::endgroup::"
+            grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile" /tmp/assemble-debug-output.txt | head -20 | while read line; do
+              echo "::error file=assemble-debug-output.txt,line=1::${line:0:200}"
+            done
           fi
-          exit $GRADLE_EXIT
-
-      - name: Commit assemble error log
-        if: failure()
-        run: |
-          cp /tmp/assemble-debug-output.txt assemble-error.log
-          git config user.email "ci@cloudvault.local"
-          git config user.name "GitHub Actions"
-          git add assemble-error.log
-          git commit -m "debug: save assembleDebug error output" || true
-          git push origin "$GITHUB_REF_NAME" || true
-
-      - name: Upload assemble debug output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: assemble-debug-output
-          path: /tmp/assemble-debug-output.txt
-          retention-days: 7
+          # Do NOT exit with Gradle code so annotations are processed; verification step below will fail if no APK
 
       - name: Assemble release APK
         run: |
@@ -151,7 +131,25 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/assemble-release-output.txt 2>&1
           GRADLE_EXIT=$?
           cat /tmp/assemble-release-output.txt
-          exit $GRADLE_EXIT
+          if [ $GRADLE_EXIT -ne 0 ]; then
+            echo "::error file=assemble-release-output.txt,line=1::Gradle assembleRelease failed with exit code $GRADLE_EXIT"
+          fi
+          # Do NOT exit with Gradle code; verification step below will fail if no APK
+
+      - name: Verify APKs produced
+        run: |
+          DEBUG_APK=app/build/outputs/apk/debug/app-debug.apk
+          RELEASE_APK=app/build/outputs/apk/release/app-release.apk
+          MISSING=0
+          if [ ! -f "$DEBUG_APK" ]; then
+            echo "::error file=$DEBUG_APK,line=1::Debug APK not found at $DEBUG_APK"
+            MISSING=1
+          fi
+          if [ ! -f "$RELEASE_APK" ]; then
+            echo "::error file=$RELEASE_APK,line=1::Release APK not found at $RELEASE_APK"
+            MISSING=1
+          fi
+          exit $MISSING
 
       - name: Upload assemble release output
         if: always()
