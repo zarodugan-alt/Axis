@@ -111,9 +111,10 @@ jobs:
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1 || true
-          echo "=== Assemble debug exit code: $? ==="
+          ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
+          GRADLE_EXIT=$?
           cat /tmp/assemble-debug-output.txt
+          exit $GRADLE_EXIT
 
       - name: Upload assemble debug output
         if: always()
@@ -125,10 +126,12 @@ jobs:
 
       - name: Assemble release APK
         run: |
-          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release-output.txt
+          ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/assemble-release-output.txt 2>&1
+          GRADLE_EXIT=$?
+          cat /tmp/assemble-release-output.txt
+          exit $GRADLE_EXIT
 
       - name: Upload assemble release output
         if: always()
