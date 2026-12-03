@@ -53,10 +53,9 @@ jobs:
 
       - name: Compile debug Kotlin
         run: |
-          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew compileDebugKotlin --no-daemon --stacktrace 2>&1 | tee /tmp/compile-output.txt
+          ./gradlew compileDebugKotlin --no-daemon --stacktrace
 
       - name: Upload compile output
         if: always()
