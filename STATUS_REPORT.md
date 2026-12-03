@@ -1,7 +1,7 @@
 # CloudVault — Implementation Status Report
 
 **Branch:** `arena/9f444619-axis` (from `main` @ `5f137728c4bf8f487a4f6c891d7c2f320b7998b3`)
-**Commits:** `c16c107` (merge-conflict resolution: keep local fixes), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
+**Commits:** `ead4bb0` (CI workflows: Docker container approach), `c16c107` (merge-conflict resolution: keep local fixes), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
 **Application ID:** `app.cloudvault.android`
 **Kotlin source files:** 71 | **Total files:** 112 | **Working tree: clean**
 
@@ -32,7 +32,10 @@ compiler), PyPI (JDK4py JRE-only, CMake 3.31.6, Ninja 1.13.2 wheels).
 ## GitHub Actions CI (runs on GitHub's infrastructure)
 
 Since the sandbox cannot compile or test, two CI workflows have been
-committed and pushed to `arena/9f444619-axis` on GitHub:
+committed and pushed to `arena/9f444619-axis` on GitHub. Both workflows
+now use Docker containers with pre-installed Android SDK/NDK/JDK
+(`cirruslabs/android-sdk-ndk-34:latest`) to avoid downloading the Android
+SDK from `dl.google.com` (which is unreachable from this environment).
 
 | Workflow | File | Trigger |
 |----------|------|---------|
@@ -45,8 +48,13 @@ committed and pushed to `arena/9f444619-axis` on GitHub:
 3. Click "Run workflow" → select branch `arena/9f444619-axis`
 
 **What they do:**
-- **Android CI**: Sets up JDK 17 + Android SDK (ndk 23.2.8568313, cmake 3.22.1, platform android-34), runs `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`, uploads APK artifacts.
-- **TDLib Android Build**: Installs JDK, PHP, gperf, NDK, CMake; runs `tools/tdlib/build-local.sh` to build TDLib from source at the pinned revision; copies generated `TdApi.java` + `libtdjni.so` into `:tdlib-bindings`; then runs `assembleRelease` to verify R8/minified packaging.
+- **Android CI**: Runs in a `cirruslabs/android-sdk-ndk-34` container with Android SDK 34 + NDK 23.2.8568313 + CMake 3.22.1 pre-installed. Accepts SDK licenses, creates `local.properties`, runs `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleRelease`, uploads APK artifacts. Falls back to system `gradle` if the Gradle wrapper distribution download is blocked.
+- **TDLib Android Build**: Runs in the same container. Installs PHP/gperf via apt, runs `tools/tdlib/build-local.sh` to build TDLib from source at the pinned revision, copies generated `TdApi.java` + `libtdjni.so` into `:tdlib-bindings`, then runs `:app:assembleRelease` to verify R8/minified packaging. Uploads bindings artifact.
+
+**Known limitations of the CI workflows:**
+- If `services.gradle.org` is unreachable from GitHub Actions runners, the Gradle wrapper distribution cannot be downloaded; the workflow falls back to system `gradle` (may be a different version than the pinned 9.7.1).
+- If `maven.google.com` / `repo.maven.apache.org` are unreachable from GitHub Actions runners, Gradle cannot download dependencies and the build will fail at dependency resolution.
+- These network conditions can only be confirmed by actually running the workflows.
 
 The sandbox's GitHub token lacks `actions:write` permission, so workflows cannot be triggered from here — they must be started from the GitHub Actions UI.
 
