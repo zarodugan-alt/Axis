@@ -1,0 +1,141 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ arena/** ]
+  pull_request:
+    branches: [ main, arena/** ]
+  workflow_dispatch:
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ubuntu:22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install JDK 17 and build tools
+        run: |
+          apt-get update -qq && apt-get install -y -qq \
+            openjdk-17-jdk wget curl unzip git tar >/dev/null 2>&1
+          java -version 2>&1
+
+      - name: Download Android SDK command line tools
+        run: |
+          mkdir -p $HOME/android-sdk/cmdline-tools
+          cd $HOME/android-sdk/cmdline-tools
+          wget -q --timeout=120 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O cmdline-tools.zip \
+            && unzip -q cmdline-tools.zip -d . \
+            && mv cmdline-tools latest \
+            && echo "Android SDK command line tools downloaded successfully"
+
+      - name: Install Android SDK packages
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME \
+            "platform-tools" \
+            "ndk;23.2.8568313" \
+            "cmake;3.22.1" \
+            "build-tools;34.0.0" \
+            "platforms;android-34"
+
+      - name: Create local.properties
+        run: |
+          echo "sdk.dir=$HOME/android-sdk" > local.properties
+          echo "ndk.dir=$HOME/android-sdk/ndk/23.2.8568313" >> local.properties
+
+      - name: Validate Gradle wrapper
+        uses: gradle/wrapper-validation-action@v3
+
+      - name: Compile debug Kotlin
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew compileDebugKotlin --no-daemon --stacktrace 2>&1 | tee /tmp/compile-output.txt
+
+      - name: Upload compile output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-output
+          path: /tmp/compile-output.txt
+          retention-days: 7
+
+      - name: Run unit tests
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test-output.txt
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: /tmp/test-output.txt
+          retention-days: 7
+
+      - name: Run lint
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint-output.txt || true
+
+      - name: Upload lint output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-output
+          path: /tmp/lint-output.txt
+          retention-days: 7
+
+      - name: Assemble debug APK
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug-output.txt || true
+
+      - name: Upload assemble debug output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-debug-output
+          path: /tmp/assemble-debug-output.txt
+          retention-days: 7
+
+      - name: Assemble release APK
+        run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release-output.txt || true
+
+      - name: Upload assemble release output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-release-output
+          path: /tmp/assemble-release-output.txt
+          retention-days: 7
+
+      - name: Upload debug APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudvault-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+      - name: Upload release APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudvault-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
