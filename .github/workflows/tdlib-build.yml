@@ -16,10 +16,14 @@ on:
 env:
   TDLIB_DIR: tools/tdlib
   TDLIB_VERSION_FILE: tools/tdlib/TDLIB_VERSION
+  ANDROID_SDK_ROOT: /opt/android-sdk-linux
+  GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m"
 
 jobs:
   build-tdlib-android:
     runs-on: ubuntu-latest
+    container:
+      image: cirruslabs/android-sdk-ndk-34:latest
     timeout-minutes: 120
     steps:
       - name: Checkout repository
@@ -32,43 +36,26 @@ jobs:
           echo "revision=$REV" >> $GITHUB_OUTPUT
           echo "TDLib revision: $REV"
 
-      - name: Install build dependencies
+      - name: Install TDLib build dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq \
-            default-jdk \
-            g++ \
-            git \
-            gperf \
-            make \
-            perl \
-            php-cli \
-            unzip \
-            wget \
-            curl \
-            tar \
-          >/dev/null 2>&1
+          apt-get update -qq && apt-get install -y -qq \
+            php-cli gperf make perl unzip wget curl tar \
+            >/dev/null 2>&1
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          cmdline-tools-version: 13114758
-          packages: |
-            platform-tools
-            ndk;23.2.8568313
-            cmake;3.22.1
-            build-tools;34.0.0
-            platforms;android-34
-          accept-android-sdk-licenses: true
+      - name: Accept Android SDK licenses
+        run: |
+          mkdir -p "$ANDROID_SDK_ROOT/licenses"
+          echo -e "\n8933bad161af4178b1185d1a37fbf41ea5269c55" > "$ANDROID_SDK_ROOT/licenses/android-sdk-license"
+          echo -e "\nd56f5187479451eabf01fb78af6dfcb131a6481e" > "$ANDROID_SDK_ROOT/licenses/android-sdk-preview-license"
 
       - name: Create local.properties for TDLib scripts
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
       - name: Run TDLib local build
         working-directory: ${{ TDLIB_DIR }}
         run: |
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          export ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT
           chmod +x build-local.sh build-openssl.sh build-tdlib.sh check-environment.sh fetch-sdk.sh
           ./build-local.sh
 
@@ -81,7 +68,7 @@ jobs:
           mkdir -p "$BINDINGS_DIR/jniLibs/x86_64"
           mkdir -p "$BINDINGS_DIR/assets"
 
-          # Copy generated Java bindings
+          # Copy generated Java bindings from TDLib build output
           cp .tdlib-build/td-*/example/android/tdlib/java/org/drinkless/tdlib/TdApi.java "$BINDINGS_DIR/java/org/drinkless/tdlib/TdApi.java"
           cp .tdlib-build/td-*/example/android/tdlib/java/org/drinkless/tdlib/Client.java "$BINDINGS_DIR/java/org/drinkless/tdlib/Client.java"
 
@@ -90,7 +77,7 @@ jobs:
           cp .tdlib-build/td-*/example/android/tdlib/libs/armeabi-v7a/libtdjni.so "$BINDINGS_DIR/jniLibs/armeabi-v7a/libtdjni.so"
           cp .tdlib-build/td-*/example/android/tdlib/libs/x86_64/libtdjni.so "$BINDINGS_DIR/jniLibs/x86_64/libtdjni.so"
 
-          # Record revision
+          # Record pinned revision
           echo "TDLIB_REVISION=${{ steps.revision.outputs.revision }}" > "$BINDINGS_DIR/assets/tdlib.version"
 
       - name: Verify native libraries present
@@ -112,6 +99,8 @@ jobs:
   verify-release-packaging:
     needs: build-tdlib-android
     runs-on: ubuntu-latest
+    container:
+      image: cirruslabs/android-sdk-ndk-34:latest
     timeout-minutes: 60
     steps:
       - name: Checkout repository
@@ -123,30 +112,23 @@ jobs:
           name: tdlib-bindings
           path: tdlib-bindings/src/main
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
+      - name: Install extra build tools
+        run: |
+          apt-get update -qq && apt-get install -y -qq wget unzip curl git >/dev/null 2>&1 || true
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          cmdline-tools-version: 13114758
-          packages: |
-            platform-tools
-            ndk;23.2.8568313
-            cmake;3.22.1
-            build-tools;34.0.0
-            platforms;android-34
-          accept-android-sdk-licenses: true
+      - name: Accept Android SDK licenses
+        run: |
+          mkdir -p "$ANDROID_SDK_ROOT/licenses"
+          echo -e "\n8933bad161af4178b1185d1a37fbf41ea5269c55" > "$ANDROID_SDK_ROOT/licenses/android-sdk-license"
+          echo -e "\nd56f5187479451eabf01fb78af6dfcb131a6481e" > "$ANDROID_SDK_ROOT/licenses/android-sdk-preview-license"
 
       - name: Create local.properties
-        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
-      - name: Assemble release (R8/minified)
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Assemble release (R8/minified) with real TDLib bindings
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
+          || gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
