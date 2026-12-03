@@ -21,8 +21,6 @@ jobs:
   build-tdlib-android:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    container:
-      image: ubuntu:22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -82,16 +80,13 @@ jobs:
           mkdir -p "$BINDINGS_DIR/jniLibs/x86_64"
           mkdir -p "$BINDINGS_DIR/assets"
 
-          # Copy generated Java bindings from TDLib build output
           cp .tdlib-build/td-*/example/android/tdlib/java/org/drinkless/tdlib/TdApi.java "$BINDINGS_DIR/java/org/drinkless/tdlib/TdApi.java"
           cp .tdlib-build/td-*/example/android/tdlib/java/org/drinkless/tdlib/Client.java "$BINDINGS_DIR/java/org/drinkless/tdlib/Client.java"
 
-          # Copy native libraries
           cp .tdlib-build/td-*/example/android/tdlib/libs/arm64-v8a/libtdjni.so "$BINDINGS_DIR/jniLibs/arm64-v8a/libtdjni.so"
           cp .tdlib-build/td-*/example/android/tdlib/libs/armeabi-v7a/libtdjni.so "$BINDINGS_DIR/jniLibs/armeabi-v7a/libtdjni.so"
           cp .tdlib-build/td-*/example/android/tdlib/libs/x86_64/libtdjni.so "$BINDINGS_DIR/jniLibs/x86_64/libtdjni.so"
 
-          # Record pinned revision
           echo "TDLIB_REVISION=${{ steps.revision.outputs.revision }}" > "$BINDINGS_DIR/assets/tdlib.version"
 
       - name: Verify native libraries present
@@ -114,8 +109,6 @@ jobs:
     needs: build-tdlib-android
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    container:
-      image: ubuntu:22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
