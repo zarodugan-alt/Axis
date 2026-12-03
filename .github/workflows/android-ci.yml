@@ -116,12 +116,11 @@ jobs:
           echo "::group::Assemble debug output"
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
-          if [ $GRADLE_EXIT -ne 0 ]; then
-            echo "::error::Gradle assembleDebug failed with exit code $GRADLE_EXIT"
-            grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile" /tmp/assemble-debug-output.txt | head -20 | while read line; do
-              echo "::error::${line:0:200}"
-            done
-          fi
+          echo "ASSEMBLE_DEBUG_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
+          # Capture key lines as warnings regardless of exit code for diagnosis
+          grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile\|up-to-date\|no source\|skipped" /tmp/assemble-debug-output.txt | head -20 | while read line; do
+            echo "::warning::${line:0:200}"
+          done
           # Do NOT exit with Gradle code so annotations are processed; verification step below will fail if no APK
 
       - name: Assemble release APK
@@ -131,6 +130,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/assemble-release-output.txt 2>&1
           GRADLE_EXIT=$?
           cat /tmp/assemble-release-output.txt
+          echo "ASSEMBLE_RELEASE_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
           if [ $GRADLE_EXIT -ne 0 ]; then
             echo "::error::Gradle assembleRelease failed with exit code $GRADLE_EXIT"
           fi
@@ -150,17 +150,6 @@ jobs:
             MISSING=1
           fi
           exit $MISSING
-
-      - name: Post assemble error to issue
-        if: failure()
-        run: |
-          ERROR_OUTPUT=$(cat /tmp/assemble-debug-output.txt 2>/dev/null | head -200)
-          RELEASE_OUTPUT=$(cat /tmp/assemble-release-output.txt 2>/dev/null | head -200)
-          BODY="## Assemble Debug Failure\n\n\`\`\`\n$ERROR_OUTPUT\n\`\`\`\n\n## Assemble Release Output\n\n\`\`\`\n$RELEASE_OUTPUT\n\`\`\`"
-          curl -s -X POST "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues" \
-            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            -d "{\"title\":\"assembleDebug failure - $(date +%Y-%m-%d_%H-%M-%S)\",\"body\":\"$BODY\"}" > /dev/null || true
 
       - name: Upload assemble release output
         if: always()
