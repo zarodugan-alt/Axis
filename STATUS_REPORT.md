@@ -1,7 +1,7 @@
 # CloudVault — Implementation Status Report
 
 **Branch:** `arena/9f444619-axis` (from `main` @ `5f137728c4bf8f487a4f6c891d7c2f320b7998b3`)
-**Commits:** `66b38e3` (CI: cleanup build-local.sh), `0ff32c6` (CI: trigger TDLib build with artifact upload), `4d8a280` (CI: add TDLib bindings artifact upload), `cf8a30c` (CI: fix assets dir ordering in build-local.sh), `b7b794c` (CI: add verbose stage tracing), `c26d6b6` (CI: final TDLib build trigger), `5d02e2e` (CI: simplify TDLib build workflow), `436968f` (CI: remove container from TDLib workflow), `2cc2513` (CI: lint non-blocking), `8322df2` (CI: capture APK output), `d997f15` (Fix app: remove apply false from plugins), `52f756c` (CI: capture compile/test output), `329aa43` (CI: test SDK download from GitHub runners), `b19dcce` (CI: manual SDK download from dl.google.com), `ead4bb0` (CI: Docker container approach), `c16c107` (merge-conflict resolution), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
+**Commits:** `cecff2b` (CI: add TDLib version marker), `2492009` (CI: strip debug symbols from libtdjni.so), `09e0593` (USER: Delete tdlib-bindings x86_64 .gitkeep), `e1bb72a` (USER: Add TDLib bindings via upload), `bbe65b9` (USER: Delete tdlib-bindings armeabi-v7a .gitkeep), `66b38e3` (CI: cleanup build-local.sh), `0ff32c6` (CI: trigger TDLib build with artifact upload), `4d8a280` (CI: add TDLib bindings artifact upload), `cf8a30c` (CI: fix assets dir ordering in build-local.sh), `b7b794c` (CI: add verbose stage tracing), `c26d6b6` (CI: final TDLib build trigger), `5d02e2e` (CI: simplify TDLib build workflow), `436968f` (CI: remove container from TDLib workflow), `2cc2513` (CI: lint non-blocking), `8322df2` (CI: capture APK output), `d997f15` (Fix app: remove apply false from plugins), `52f756c` (CI: capture compile/test output), `329aa43` (CI: test SDK download from GitHub runners), `b19dcce` (CI: manual SDK download from dl.google.com), `ead4bb0` (CI: Docker container approach), `c16c107` (merge-conflict resolution), `f137150` (compilation fixes for CI), `44f82ec` (Milestone 0b), `f607626`, `9ce8456` (Milestone 0), `b2cc393` (GitHub Actions CI)
 **Application ID:** `app.cloudvault.android`
 **Kotlin source files:** 71 | **Total files:** 112 | **Working tree: clean**
 
@@ -95,21 +95,21 @@ Bindings artifact available at: https://github.com/zarodugan-alt/Axis/actions/ru
   (Gradle 9.7.1), `local.properties.example` (placeholders only).
 - Per-module `build.gradle.kts` with Hilt/KSP/Compose/Android config.
 
-### TDLib (pinned, source build verified via CI)
+### TDLib (pinned, source build verified via CI — bindings now in repo)
 - `tools/tdlib/TDLIB_VERSION` → `1.8.71` @ commit
   `f10611ee1f03f91ddae8185483a1ccfd3d664668` (source downloaded from
   codeload, SHA `adf30aca2355566c37c2ce280440fd1fc4668217504271eeaa7a`).
 - `tools/tdlib/build-local.sh`, `build-docker.sh`, `Dockerfile`,
   `check-environment.sh`, `build-openssl.sh`, `build-tdlib.sh`,
   `fetch-sdk.sh`, `AddIntDef.php` (official TDLib Android scripts).
-- **CI verified**: TDLib builds from source successfully (run 47127655245,
-  43m50s). All 589/589 C++ objects compile, `libtdjni.so` links for
-  arm64-v8a/armeabi-v7a/x86_64, `TdApi.java` + `Client.java` generated,
-  bindings artifact uploaded.
-- `tdlib-bindings/` — `TdApi.java` + `Client.java` (hand-written stubs
-  currently in repo; real generated output available as CI artifact and
-  ready to be copied in), `jniLibs/{arm64-v8a,armeabi-v7a,x86_64}`
-  placeholders,
+- **CI verified**: TDLib builds from source successfully (run 47138303499,
+  48m08s). All 589/589 C++ objects compile, `libtdjni.so` links for
+  arm64-v8a/armeabi-v7a/x86_64 (stripped), `TdApi.java` + `Client.java`
+  generated, bindings artifact uploaded.
+- `tdlib-bindings/` — **Real generated bindings now in repo** (replaced
+  hand-written stubs): `TdApi.java` (161K lines), `Client.java`,
+  `libtdjni.so` (3 ABIs, stripped), `assets/tdlib.version`.
+- CI compilation with real bindings: **Success** (run 47156342532, 3m39s).
   `proguard-rules.pro`, `assets/tdlib.version`.
 - `docs/TDLIB_BUILD.md`.
 
@@ -241,16 +241,13 @@ the real `TdApi.java` + `Client.java` + `libtdjni.so` files into
 
 ## Remaining work
 
-1. **Download TDLib bindings from CI** — Get the real `TdApi.java` +
-   `Client.java` + `libtdjni.so` from
-   https://github.com/zarodugan-alt/Axis/actions/runs/47127655245 and
-   copy into `:tdlib-bindings/src/main/`, replacing hand-written stubs.
-2. **Wire real TDLib types** — Replace stub-based TDLib references with
-   real generated types; fix any compile errors.
+1. **TDLib bindings: DONE** — Real generated bindings are in `:tdlib-bindings`
+   and CI compiles successfully with them.
+2. **Complete remaining screens** — transfers, library, search, viewers,
+   backup, biometric lock, WorkManager/foreground service coordination
+   (1–2 days of coding).
 3. **Live Telegram testing** with a **dedicated test account** per
    `docs/LIVE_TESTING.md` (never a personal account).
-4. **Complete remaining screens** — transfers, library, search, viewers,
-   backup, biometric lock, WorkManager/foreground service.
 
 ## Credentials / security statement
 
