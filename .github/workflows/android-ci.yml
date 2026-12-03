@@ -117,9 +117,14 @@ jobs:
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
           if [ $GRADLE_EXIT -ne 0 ]; then
-            grep -i "error\|exception\|what went wrong\|could not\|failed to\|Caused by" /tmp/assemble-debug-output.txt | head -10 | while read line; do
-              echo "::error::${line:0:150}"
+            echo "::group::Gradle error lines"
+            grep -i "error\|exception\|what went wrong\|could not\|failed\|caused by\|task.*failed\|execution failed\|AAPT\|manifest\|resource\|merge\|signing\|proguard\|r8\|dex\|compile" /tmp/assemble-debug-output.txt | head -20 | while read line; do
+              echo "::error::${line:0:200}"
             done
+            echo "::endgroup::"
+            echo "::group::Last 50 lines of output"
+            tail -50 /tmp/assemble-debug-output.txt
+            echo "::endgroup::"
           fi
           exit $GRADLE_EXIT
 
