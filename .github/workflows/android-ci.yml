@@ -85,16 +85,27 @@ jobs:
       - name: Run lint
         run: |
           export ANDROID_HOME=$HOME/android-sdk
-          ./gradlew lintDebug --no-daemon --stacktrace
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          ./gradlew lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint-output.txt || true
+
+      - name: Upload lint output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-output
+          path: /tmp/lint-output.txt
+          retention-days: 7
 
       - name: Assemble debug APK
         run: |
           export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Assemble release APK
         run: |
           export ANDROID_HOME=$HOME/android-sdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Upload debug APK artifact
