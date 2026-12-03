@@ -168,3 +168,4 @@ cleanup
 
 log "TDLib Android build complete. Next: ./gradlew :app:assembleRelease"
 log "Note: This script can also run in GitHub Actions via .github/workflows/tdlib-build.yml (triggered on push to tools/tdlib/** or tdlib-bindings/**)"
+# Trigger TDLib build
