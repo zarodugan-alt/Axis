@@ -95,7 +95,6 @@ jobs:
 
       - name: Run lint
         run: |
-          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           ./gradlew lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint-output.txt || true
