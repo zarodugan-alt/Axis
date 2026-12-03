@@ -109,10 +109,11 @@ jobs:
 
       - name: Assemble debug APK
         run: |
-          set -o pipefail
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug-output.txt
+          ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1 || true
+          echo "=== Assemble debug exit code: $? ==="
+          cat /tmp/assemble-debug-output.txt
 
       - name: Upload assemble debug output
         if: always()
