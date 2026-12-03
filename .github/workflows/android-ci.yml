@@ -111,22 +111,26 @@ jobs:
         run: |
           export ANDROID_HOME=$HOME/android-sdk
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          echo "::warning::TEST WARNING: assemble step started"
           set +e
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
           set -e
-          echo "::warning::TEST WARNING: gradle exit code was $GRADLE_EXIT"
-          echo "::warning::TEST WARNING: output file size: $(wc -c < /tmp/assemble-debug-output.txt 2>/dev/null || echo 0) bytes"
-          echo "::warning::TEST WARNING: output file lines: $(wc -l < /tmp/assemble-debug-output.txt 2>/dev/null || echo 0)"
-          echo "::group::Assemble debug output"
-          cat /tmp/assemble-debug-output.txt
-          echo "::endgroup::"
-          echo "ASSEMBLE_DEBUG_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
-          # Read output file directly (not via pipe) to avoid subshell issues
-          while IFS= read -r line || [ -n "$line" ]; do
-            echo "::warning::${line:0:200}"
-          done < /tmp/assemble-debug-output.txt
+          echo "::error::assembleDebug exit code: $GRADLE_EXIT"
+          grep -i "what went wrong\|execution failed\|task.*failed\|AAPT\|manifest merger\|could not\|Caused by" /tmp/assemble-debug-output.txt | head -3 | while read line; do
+            echo "::error::${line:0:200}"
+          done
+          echo "::error::Tail of output:"
+          tail -3 /tmp/assemble-debug-output.txt | while read line; do
+            echo "::error::${line:0:200}"
+          done
+
+      - name: Upload assemble debug output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-debug-output
+          path: /tmp/assemble-debug-output.txt
+          retention-days: 7
 
       - name: Assemble release APK
         run: |
@@ -137,10 +141,14 @@ jobs:
           GRADLE_EXIT=$?
           set -e
           cat /tmp/assemble-release-output.txt
-          echo "ASSEMBLE_RELEASE_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
-          tail -30 /tmp/assemble-release-output.txt | while read line; do
-            echo "::warning::${line:0:200}"
-          done
+
+      - name: Upload assemble release output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-release-output
+          path: /tmp/assemble-release-output.txt
+          retention-days: 7
 
       - name: Verify APKs produced
         run: |
@@ -156,14 +164,6 @@ jobs:
             MISSING=1
           fi
           exit $MISSING
-
-      - name: Upload assemble release output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: assemble-release-output
-          path: /tmp/assemble-release-output.txt
-          retention-days: 7
 
       - name: Upload debug APK artifact
         if: always()
