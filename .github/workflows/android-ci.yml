@@ -117,14 +117,16 @@ jobs:
           GRADLE_EXIT=$?
           set -e
           echo "::warning::TEST WARNING: gradle exit code was $GRADLE_EXIT"
+          echo "::warning::TEST WARNING: output file size: $(wc -c < /tmp/assemble-debug-output.txt 2>/dev/null || echo 0) bytes"
+          echo "::warning::TEST WARNING: output file lines: $(wc -l < /tmp/assemble-debug-output.txt 2>/dev/null || echo 0)"
           echo "::group::Assemble debug output"
           cat /tmp/assemble-debug-output.txt
           echo "::endgroup::"
           echo "ASSEMBLE_DEBUG_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
-          # Unconditionally capture last 30 lines as warnings for diagnosis
-          tail -30 /tmp/assemble-debug-output.txt | while read line; do
+          # Read output file directly (not via pipe) to avoid subshell issues
+          while IFS= read -r line || [ -n "$line" ]; do
             echo "::warning::${line:0:200}"
-          done
+          done < /tmp/assemble-debug-output.txt
 
       - name: Assemble release APK
         run: |
