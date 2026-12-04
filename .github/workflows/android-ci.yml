@@ -115,22 +115,10 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          head -5 /tmp/assemble-debug-output.txt 2>/dev/null | while read line; do echo "::error::HEAD: ${line:0:200}"; done
-          tail -5 /tmp/assemble-debug-output.txt 2>/dev/null | while read line; do echo "::error::TAIL: ${line:0:200}"; done
+          head -1 /tmp/assemble-debug-output.txt 2>/dev/null | while read line; do echo "::error::HEAD: ${line:0:200}"; done
+          tail -1 /tmp/assemble-debug-output.txt 2>/dev/null | while read line; do echo "::error::TAIL: ${line:0:200}"; done
           cat /tmp/assemble-debug-output.txt
           exit $GRADLE_EXIT
-
-      - name: Save assemble output to repo
-        if: always()
-        run: |
-          if ! git log --oneline -1 | grep -q "debug: save assemble error output"; then
-            cp /tmp/assemble-debug-output.txt assemble-debug-output.log
-            git config user.email "ci@cloudvault.local"
-            git config user.name "GitHub Actions"
-            git add assemble-debug-output.log
-            git commit -m "debug: save assemble error output" || true
-            git push origin "$GITHUB_REF_NAME" || true
-          fi
 
       - name: Upload assemble debug output
         if: always()
