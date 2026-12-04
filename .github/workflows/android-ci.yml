@@ -115,8 +115,8 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          # Capture error lines and lines before stack traces as annotations
-          awk 'tolower($0) ~ /error|failed|caused|what went|exception|problem|cannot|could not|required|plugin/ && !tolower($0) ~ /at org/ {print "::error::" substr($0,1,200)}' /tmp/assemble-debug-output.txt 2>/dev/null | head -8
+          # Capture all non-stack-trace error-related lines as annotations
+          grep -iE "error|caused|what went|exception|problem|cannot|could not|required|failed|unable|invalid|mismatch|plugin|compose|kapt|room|hilt|kotlin|AGP|gradle" /tmp/assemble-debug-output.txt 2>/dev/null | grep -v "^\s*at " | head -8 || true
           cat /tmp/assemble-debug-output.txt
           exit $GRADLE_EXIT
 
