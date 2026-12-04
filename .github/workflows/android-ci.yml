@@ -114,9 +114,8 @@ jobs:
           set +e
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
-          set -e
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          tail -2 /tmp/assemble-debug-output.txt | while read line; do echo "::error::${line:0:200}"; done
+          tail -2 /tmp/assemble-debug-output.txt 2>/dev/null | while read line; do echo "::error::${line:0:200}"; done
 
       - name: Upload assemble debug output
         if: always()
