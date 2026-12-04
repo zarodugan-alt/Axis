@@ -90,7 +90,7 @@ dependencies {
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.savedstate.compose)
-  implementation(libs.androidx.windowManager)
+  implementation("androidx.window:window-manager:1.3.0")
 
   implementation(libs.hilt.android)
   implementation(libs.hilt.ext.lifecycle.viewModelCompose)
