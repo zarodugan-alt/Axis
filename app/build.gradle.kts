@@ -1,7 +1,6 @@
 plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.kotlinSerialization)
-  alias(libs.plugins.kotlinComposeCompiler)
 }
 
 android {
