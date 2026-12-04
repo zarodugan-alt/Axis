@@ -1,7 +1,6 @@
 plugins {
   alias(libs.plugins.androidLibrary)
-  alias(libs.plugins.kotlinKsp)
-  alias(libs.plugins.hilt)
+  alias(libs.plugins.kotlinKapt)
 }
 
 android {
@@ -43,7 +42,5 @@ dependencies {
   api(libs.androidx.workKtx)
   api(libs.androidx.lifecycle.runtimeCompose)
 
-  implementation(libs.hilt.android)
-  ksp(libs.hilt.compiler)
-  ksp(libs.androidx.room.compiler)
+  kapt(libs.androidx.room.compiler)
 }

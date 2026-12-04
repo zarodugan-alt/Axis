@@ -1,6 +1,5 @@
 plugins {
   alias(libs.plugins.androidLibrary)
-  alias(libs.plugins.hilt)
 }
 
 android {
@@ -34,6 +33,4 @@ dependencies {
   api(libs.kotlinx.coroutines.core)
   api(libs.androidx.lifecycle.runtimeCompose)
 
-  implementation(libs.hilt.android)
-  ksp(libs.hilt.compiler)
-}
+  }

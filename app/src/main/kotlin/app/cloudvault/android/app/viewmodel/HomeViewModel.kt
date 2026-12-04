@@ -1,7 +1,6 @@
 package app.cloudvault.android.app.viewmodel
 
 import app.cloudvault.android.domain.SourceUseCase
-import androidx.hilt.lifecycle.HiltViewModel
 import androidx.lifecycle.viewmodel.InitViewModelFactory
 import kotlinx.coroutines.launch
 import javax.inject.Inject

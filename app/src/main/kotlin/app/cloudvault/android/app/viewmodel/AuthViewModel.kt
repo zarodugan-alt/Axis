@@ -3,7 +3,6 @@ package app.cloudvault.android.app.viewmodel
 import app.cloudvault.android.core.model.ApiCredentials
 import app.cloudvault.android.core.model.AuthorizationState
 import app.cloudvault.android.domain.AuthorizationUseCase
-import androidx.hilt.lifecycle.HiltViewModel
 import androidx.lifecycle.viewmodel.InitViewModelFactory
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch

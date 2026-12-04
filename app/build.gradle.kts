@@ -1,7 +1,6 @@
 plugins {
   alias(libs.plugins.androidApplication)
-  alias(libs.plugins.kotlinKsp)
-  alias(libs.plugins.hilt)
+  alias(libs.plugins.kotlinKapt)
   alias(libs.plugins.kotlinSerialization)
 }
 
@@ -86,10 +85,6 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.savedstate.compose)
   implementation("androidx.window:window-manager:1.3.0")
-
-  implementation(libs.hilt.android)
-  implementation(libs.hilt.ext.lifecycle.viewModelCompose)
-  ksp(libs.hilt.compiler)
 
   implementation(libs.coil.kt)
   implementation(libs.coil.kt.compose)
