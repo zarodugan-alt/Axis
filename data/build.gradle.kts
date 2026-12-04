@@ -1,5 +1,6 @@
 plugins {
   alias(libs.plugins.androidLibrary)
+  alias(libs.plugins.kotlinKapt)
 }
 
 android {
@@ -38,7 +39,7 @@ dependencies {
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
   api(libs.kotlinx.coroutines.android)
-  api(libs.androidx.workKtx)
+  api(libs.androidx.work.ktx)
   api(libs.androidx.lifecycle.runtimeCompose)
 
   kapt(libs.androidx.room.compiler)
