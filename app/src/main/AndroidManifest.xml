@@ -3,7 +3,7 @@
     package="app.cloudvault.android">
 
   <application
-    android:name=".CloudVaultApplication"
+    android:name=".app.CloudVaultApplication"
     android:allowBackup="false"
     android:icon="@mipmap/ic_launcher"
     android:label="@string/app_name"
@@ -12,7 +12,7 @@
     android:theme="@theme/Theme.CloudVault">
 
     <activity
-      android:name=".MainActivity"
+      android:name=".app.MainActivity"
       android:exported="true"
       android:theme="@theme/Theme.CloudVault"
       android:windowSoftInputMode="adjustResize">
