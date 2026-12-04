@@ -41,11 +41,6 @@ android {
   }
 }
 
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-  compilerOptions {
-    jvmTarget = "17"
-  }
-}
 
 dependencies {
   api(libs.androidx.annotation)
