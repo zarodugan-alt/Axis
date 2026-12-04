@@ -1,6 +1,5 @@
 plugins {
   alias(libs.plugins.androidLibrary)
-  alias(libs.plugins.kotlinComposeCompiler)
 }
 
 android {
@@ -18,13 +17,6 @@ android {
     debug {
       isMinifyEnabled = false
     }
-  }
-
-  buildFeatures {
-    compose = true
-  }
-
-  composeOptions {
   }
 
   compileOptions {
