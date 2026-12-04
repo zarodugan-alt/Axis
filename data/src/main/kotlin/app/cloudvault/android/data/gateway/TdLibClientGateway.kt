@@ -4,7 +4,7 @@ import app.cloudvault.android.core.common.AppDispatchers
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.suspendCancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -70,7 +70,7 @@ class TdLibClientGateway private constructor() {
   suspend fun <T : TdApi.Object> execute(request: TdApi.Function<T>): T =
     withContext(AppDispatchers.io) {
       require(!closed) { "TDLib client gateway is closed" }
-      suspendCancellableContinuation<TdApi.Object> { continuation ->
+      suspendCancellableCoroutine<TdApi.Object> { continuation ->
         val id = nextRequestId.incrementAndGet()
         pendingRequests[id] = continuation
         continuation.invokeOnCancellation { pendingRequests.remove(id) }

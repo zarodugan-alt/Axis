@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.suspendCancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.atomic.AtomicBoolean
@@ -217,7 +217,7 @@ class TelegramAuthorizationCoordinator private constructor(
   }
 
   private suspend fun sendRequestAndAwait(activeClient: Client, request: TdApi.Function<*>): TdApi.Object =
-    suspendCancellableContinuation { continuation ->
+    suspendCancellableCoroutine { continuation ->
       activeClient.send(
         request,
         Client.ResultHandler { result ->
