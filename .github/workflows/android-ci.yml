@@ -115,10 +115,8 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          echo "::error::Output size: $(wc -c < /tmp/assemble-debug-output.txt 2>/dev/null || echo 0) bytes"
-          echo "::error::Output lines: $(wc -l < /tmp/assemble-debug-output.txt 2>/dev/null || echo 0)"
-          LAST_LINE=$(tail -1 /tmp/assemble-debug-output.txt 2>/dev/null || echo "(empty)")
-          echo "::error::Last line: ${LAST_LINE:0:200}"
+          echo "::error::Last line: $(tail -1 /tmp/assemble-debug-output.txt 2>/dev/null || echo "(empty)" | cut -c1-200)"
+          grep -i "error\|exception\|fail\|caused\|what went\|task.*failed\|execution failed\|AAPT\|manifest merger\|could not\|daemon" /tmp/assemble-debug-output.txt 2>/dev/null | head -3 | while read line; do echo "::error::${line:0:200}"; done
           cat /tmp/assemble-debug-output.txt
           # Commit the error output to the repo for inspection (avoid infinite loop)
           if ! git log --oneline -1 | grep -q "debug: save assembleDebug error output"; then
