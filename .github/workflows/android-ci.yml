@@ -116,13 +116,7 @@ jobs:
           GRADLE_EXIT=$?
           set -e
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          grep -i "what went wrong\|execution failed\|task.*failed\|AAPT\|manifest merger\|could not\|Caused by" /tmp/assemble-debug-output.txt | head -3 | while read line; do
-            echo "::error::${line:0:200}"
-          done
-          echo "::error::Tail of output:"
-          tail -3 /tmp/assemble-debug-output.txt | while read line; do
-            echo "::error::${line:0:200}"
-          done
+          tail -2 /tmp/assemble-debug-output.txt | while read line; do echo "::error::${line:0:200}"; done
 
       - name: Upload assemble debug output
         if: always()
