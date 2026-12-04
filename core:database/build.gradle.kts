@@ -1,6 +1,5 @@
 plugins {
   alias(libs.plugins.androidLibrary)
-  alias(libs.plugins.kotlinKapt)
 }
 
 android {
@@ -37,6 +36,6 @@ dependencies {
   api(libs.androidx.room.paging)
   api(libs.androidx.paging.runtime)
 
-  kapt(libs.androidx.room.compiler)
+  annotationProcessor(libs.androidx.room.compiler)
   implementation(libs.androidx.sqlcipher)
 }
