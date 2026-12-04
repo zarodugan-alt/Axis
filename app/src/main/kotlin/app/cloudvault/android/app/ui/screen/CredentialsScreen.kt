@@ -1,24 +1,58 @@
 package app.cloudvault.android.app.ui.screen
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.*
+import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
+import app.cloudvault.android.core.designsystem.component.NeonButton
+import app.cloudvault.android.core.designsystem.component.NeonCard
+import app.cloudvault.android.core.designsystem.component.NeonFilledButton
+import app.cloudvault.android.core.designsystem.component.NeonIconButton
+import app.cloudvault.android.core.designsystem.component.NeonSection
+import app.cloudvault.android.core.designsystem.component.NeonTextField
 import app.cloudvault.android.core.designsystem.theme.ColorPalette
-import app.cloudvault.android.core.designsystem.theme.CloudVaultTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CredentialsScreen(
   onNavigateTo: (NavDestination) -> Unit,
 ) {
-  val apiId by remember { mutableStateOf("") }
-  val apiHash by remember { mutableStateOf("") }
-  val showHash by remember { mutableStateOf(false) }
+  var apiId by remember { mutableStateOf("") }
+  var apiHash by remember { mutableStateOf("") }
+  var showHash by remember { mutableStateOf(false) }
 
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -26,7 +60,7 @@ fun CredentialsScreen(
   ) {
     TopAppBar(
       title = { Text("API Credentials") },
-      colors = TopAppBarDefaults.smallTopAppBarColors(
+      colors = TopAppBarDefaults.topAppBarColors(
         containerColor = ColorPalette.Charcoal,
       ),
       navigationIcon = {
@@ -57,9 +91,7 @@ fun CredentialsScreen(
           label = "Positive integer",
           placeholder = "123456",
           modifier = Modifier.fillMaxWidth(),
-          keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-            keyboardType = androidx.compose.foundation.text.KeyboardType.Number
-          ),
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -75,14 +107,11 @@ fun CredentialsScreen(
           label = "32-character hex hash",
           placeholder = "abcdef0123456789abcdef0123456789",
           modifier = Modifier.fillMaxWidth(),
-          visualTransformation = if (showHash) null else androidx.compose.foundation.text.VisualTransformation.Password(),
+          visualTransformation = if (showHash) VisualTransformation.None else PasswordVisualTransformation(),
           trailingIcon = {
             IconButton(onClick = { showHash = !showHash }) {
               Icon(
-                imageVector = if (showHash)
-                  androidx.compose.material.icons.Icons.Default.Visibility
-                else
-                  androidx.compose.material.icons.Icons.Default.VisibilityOff,
+                imageVector = if (showHash) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                 contentDescription = if (showHash) "Hide hash" else "Show hash",
                 tint = ColorPalette.TextSecondary,
               )
@@ -102,7 +131,10 @@ fun CredentialsScreen(
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           NeonButton(
-            onClick = { /* clear */ },
+            onClick = {
+              apiId = ""
+              apiHash = ""
+            },
             enabled = apiId.isNotBlank() || apiHash.isNotBlank(),
             modifier = Modifier.weight(1f),
             label = {

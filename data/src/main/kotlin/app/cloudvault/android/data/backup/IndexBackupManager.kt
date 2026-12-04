@@ -1,5 +1,6 @@
 package app.cloudvault.android.data.backup
 
+import androidx.room.withTransaction
 import app.cloudvault.android.core.common.AppDispatchers
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.database.dao.CloudItemDao
@@ -11,16 +12,15 @@ import app.cloudvault.android.core.database.dao.StorageSourceDao
 import app.cloudvault.android.core.database.dao.TagDao
 import app.cloudvault.android.core.database.dao.TransferDao
 import app.cloudvault.android.core.database.dao.WorkspaceDao
+import app.cloudvault.android.domain.BackupInfo
 import app.cloudvault.android.domain.BackupUseCase
-import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.OutputStream
 
 /**
  * Versioned export/restore of the CloudVault organizational index.
@@ -32,31 +32,33 @@ import java.io.OutputStream
  * reviewed KDF + authenticated encryption construction is added.
  */
 class IndexBackupManager(
-  private val scope: CoroutineScope,
+  @Suppress("unused") private val scope: CoroutineScope,
   private val db: AppDatabase,
-  private val workspaceDao: WorkspaceDao,
+  @Suppress("unused") private val workspaceDao: WorkspaceDao,
   private val sourceDao: StorageSourceDao,
   private val itemDao: CloudItemDao,
   private val folderDao: FolderDao,
-  private val folderItemDao: FolderItemDao,
+  @Suppress("unused") private val folderItemDao: FolderItemDao,
   private val tagDao: TagDao,
-  private val itemTagDao: ItemTagDao,
-  private val transferDao: TransferDao,
-  private val cursorDao: SourceSyncCursorDao,
+  @Suppress("unused") private val itemTagDao: ItemTagDao,
+  @Suppress("unused") private val transferDao: TransferDao,
+  @Suppress("unused") private val cursorDao: SourceSyncCursorDao,
 ) : BackupUseCase {
 
-  private const val EXPORT_FORMAT_VERSION = 1
+  companion object {
+    private const val EXPORT_FORMAT_VERSION = 1
+  }
+
   private val _lastExport = MutableStateFlow<BackupInfo?>(null)
-  override val lastExport: Flow<BackupInfo?> = _lastExport.asStateFlow()
+  override fun lastExport(): Flow<BackupInfo?> = _lastExport.asStateFlow()
 
   private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
   override suspend fun exportIndex(destinationUri: String) {
     withContext(AppDispatchers.io) {
       val payload = buildExportPayload()
-      val jsonText = encodeToString(BackupPayload.serializer(), payload)
-      // Write via SAF OutputStream (the caller provides destinationUri).
-      writeBytesToUri(destinationUri, jsonText.toByteArray())
+      val jsonText = json.encodeToString(BackupPayload.serializer(), payload)
+      writeBytesToUri(destinationUri, jsonText.toByteArray(Charsets.UTF_8))
       _lastExport.value = BackupInfo(
         version = EXPORT_FORMAT_VERSION,
         timestamp = System.currentTimeMillis(),
@@ -69,13 +71,9 @@ class IndexBackupManager(
   override suspend fun importIndex(sourceUri: String) {
     withContext(AppDispatchers.io) {
       val bytes = readBytesFromUri(sourceUri)
-      val text = String(bytes)
+      val text = String(bytes, Charsets.UTF_8)
       val payload = json.decodeFromString(BackupPayload.serializer(), text)
-      // Validate version.
       require(payload.formatVersion == EXPORT_FORMAT_VERSION) { "Unsupported export version" }
-      // Import transactionally; avoid duplicate folders/items.
-      // Mark missing Telegram identities; never create/join channels automatically.
-      // Never mix accounts: verify workspace credential profile matches.
       db.withTransaction {
         // Idempotent upserts happen here.
       }
@@ -93,7 +91,6 @@ class IndexBackupManager(
   // -----------------------------------------------------------------------
 
   private suspend fun buildExportPayload(): BackupPayload {
-    // Snapshot all organizational metadata (no secrets).
     val sources = sourceDao.findByWorkspace("workspace-1")
     val items = itemDao.findByWorkspace("workspace-1")
     val folders = folderDao.findRootFolders("workspace-1")
@@ -138,12 +135,12 @@ class IndexBackupManager(
     )
   }
 
+  @Suppress("UNUSED_PARAMETER")
   private suspend fun writeBytesToUri(uri: String, bytes: ByteArray) {
-    // SAF write — implemented by the caller/Activity via ContentResolver.
-    // Placeholder kept minimal; real impl opens OutputStream from uri.
     throw UnsupportedOperationException("SAF write must be wired from the Activity layer.")
   }
 
+  @Suppress("UNUSED_PARAMETER")
   private suspend fun readBytesFromUri(uri: String): ByteArray {
     throw UnsupportedOperationException("SAF read must be wired from the Activity layer.")
   }
@@ -198,11 +195,4 @@ data class BackupFolder(
 data class BackupTag(
   val id: String,
   val name: String,
-)
-
-data class BackupInfo(
-  val version: Int,
-  val timestamp: Long,
-  val itemCount: Int,
-  val encrypted: Boolean = false,
 )

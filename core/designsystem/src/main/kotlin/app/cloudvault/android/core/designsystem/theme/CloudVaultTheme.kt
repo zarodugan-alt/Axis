@@ -1,13 +1,19 @@
 package app.cloudvault.android.core.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cloudvault.android.core.designsystem.theme.ColorPalette
+import androidx.compose.ui.unit.sp
 
 /** CloudVault — Premium hyper-technical neon theme.
  *
@@ -41,24 +47,24 @@ fun CloudVaultTheme(
 
 /** Neon color palette — hyper-technical cyber aesthetic. */
 object NeonColorScheme {
-  val dark = androidx.compose.material3.darkColorScheme(
-    background = Color(0xFF050A0F), // deep obsidian
-    surface = Color(0xFF0A121A), // charcoal surface
-    surfaceContainer = Color(0xFF101A24), // slightly elevated
-    primary = Color(0xFF00F3FF), // neon cyan
+  val dark = darkColorScheme(
+    background = Color(0xFF050A0F),
+    surface = Color(0xFF0A121A),
+    surfaceContainer = Color(0xFF101A24),
+    primary = Color(0xFF00F3FF),
     onPrimary = Color(0xFF000000),
-    secondary = Color(0xFF00D4FF), // cyan-secondary
+    secondary = Color(0xFF00D4FF),
     onSecondary = Color(0xFF000000),
-    tertiary = Color(0xFFFF00D4), // neon magenta
+    tertiary = Color(0xFFFF00D4),
     onTertiary = Color(0xFF000000),
-    error = Color(0xFFFF003C), // neon red error
+    error = Color(0xFFFF003C),
     onError = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFF004A5C),
     onPrimaryContainer = Color(0xFF00F3FF),
     surfaceContainerHigh = Color(0xFF14222E),
     surfaceTint = Color(0xFF00F3FF),
   )
-  val light = androidx.compose.material3.lightColorScheme(
+  val light = lightColorScheme(
     background = Color(0xFFF0F4F8),
     surface = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFE4E9EF),
@@ -90,6 +96,7 @@ object ColorPalette {
   // Backgrounds
   val Obsidian = Color(0xFF050A0F)
   val Charcoal = Color(0xFF0A121A)
+  val Surface = Color(0xFF0A121A)
   val Slate = Color(0xFF101A24)
   val SurfaceElevated = Color(0xFF14222E)
   // Grid glow
@@ -104,69 +111,69 @@ object ColorPalette {
   val TextMuted = Color(0xFF4A5F6E)
 }
 
-private val NeonTypography = androidx.compose.material3.Typography(
-  displayLarge = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+private val NeonTypography = Typography(
+  displayLarge = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 34.sp,
-    fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.5.sp,
     lineHeight = 44.sp,
   ),
-  displayMedium = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  displayMedium = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 28.sp,
-    fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.4.sp,
     lineHeight = 36.sp,
   ),
-  titleLarge = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  titleLarge = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 20.sp,
-    fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.25.sp,
     lineHeight = 28.sp,
   ),
-  titleMedium = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  titleMedium = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 16.sp,
-    fontWeight = androidx.compose.ui.text.FontWeight.Medium,
+    fontWeight = FontWeight.Medium,
     letterSpacing = 0.2.sp,
     lineHeight = 24.sp,
   ),
-  bodyLarge = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  bodyLarge = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 16.sp,
     lineHeight = 24.sp,
   ),
-  bodyMedium = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  bodyMedium = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 14.sp,
     lineHeight = 22.sp,
   ),
-  bodySmall = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  bodySmall = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 12.sp,
     lineHeight = 18.sp,
   ),
-  labelLarge = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  labelLarge = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 14.sp,
-    fontWeight = androidx.compose.ui.text.FontWeight.Medium,
+    fontWeight = FontWeight.Medium,
     letterSpacing = 0.25.sp,
     lineHeight = 20.sp,
   ),
-  labelMedium = androidx.compose.material3.TextStyle(
-    fontFamily = "monospace",
+  labelMedium = TextStyle(
+    fontFamily = FontFamily.Monospace,
     fontSize = 12.sp,
-    fontWeight = androidx.compose.ui.text.FontWeight.Medium,
+    fontWeight = FontWeight.Medium,
     letterSpacing = 0.2.sp,
     lineHeight = 16.sp,
   ),
 )
 
-private val NeonShapes = androidx.compose.material3.Shapes(
-  small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-  medium = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-  large = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-  extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+private val NeonShapes = Shapes(
+  small = RoundedCornerShape(4.dp),
+  medium = RoundedCornerShape(8.dp),
+  large = RoundedCornerShape(12.dp),
+  extraLarge = RoundedCornerShape(20.dp),
 )

@@ -1,13 +1,20 @@
 package app.cloudvault.android.core.settings
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import app.cloudvault.android.core.model.ApiCredentials
 import app.cloudvault.android.core.model.CredentialValidationResult
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.putString
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+
+private val Context.credentialsDataStore: DataStore<Preferences> by preferencesDataStore(
+  name = "cloudvault_credentials",
+)
 
 /**
  * Persists Telegram API credentials in encrypted form.
@@ -24,7 +31,8 @@ class TelegramCredentialsStore private constructor(
   private val encryption: CredentialEncryption = CredentialEncryption,
 ) {
 
-  private val dataStore = preferencesDataStore(context, "cloudvault_credentials")
+  private val dataStore: DataStore<Preferences>
+    get() = context.credentialsDataStore
 
   companion object {
     @Volatile private var instance: TelegramCredentialsStore? = null
@@ -38,9 +46,24 @@ class TelegramCredentialsStore private constructor(
     fun getInstance(): TelegramCredentialsStore =
       instance ?: error("TelegramCredentialsStore not initialized. Call init(context) first.")
 
-    private const val KEY_CREDENTIAL_CIPHERTEXT = "credential_ciphertext"
-    private const val KEY_CREDENTIAL_PROFILE_ID = "credential_profile_id"
-    private const val KEY_LAST_USED_AT = "credential_last_used_at"
+    private val KEY_CREDENTIAL_CIPHERTEXT = stringPreferencesKey("credential_ciphertext")
+    private val KEY_CREDENTIAL_PROFILE_ID = stringPreferencesKey("credential_profile_id")
+    private val KEY_LAST_USED_AT = longPreferencesKey("credential_last_used_at")
+
+    /** Local format validation only — no network call or Context required. */
+    fun validateCredentials(credentials: ApiCredentials): CredentialValidationResult {
+      if (credentials.apiId < ApiCredentials.MIN_API_ID ||
+        credentials.apiId > ApiCredentials.MAX_API_ID
+      ) {
+        return CredentialValidationResult.Invalid(
+          "API ID must be a positive integer within TDLib's accepted range.",
+        )
+      }
+      if (credentials.apiHash.isBlank()) {
+        return CredentialValidationResult.Invalid("API hash must not be empty.")
+      }
+      return CredentialValidationResult.Valid
+    }
   }
 
   /** Saves credentials, encrypting them before writing to DataStore. */
@@ -60,7 +83,8 @@ class TelegramCredentialsStore private constructor(
     val decrypted = encryption.decrypt(context, cipherText)
     val parts = decrypted.split("|", limit = 2)
     return if (parts.size == 2) {
-      ApiCredentials(apiId = parts[0].toLong(), apiHash = parts[1])
+      val parsedId = parts[0].toLongOrNull() ?: return null
+      ApiCredentials(apiId = parsedId, apiHash = parts[1])
     } else {
       null
     }
@@ -69,23 +93,13 @@ class TelegramCredentialsStore private constructor(
   /** Clears all stored credentials (logout / erase local data). */
   suspend fun clearCredentials() {
     dataStore.edit { preferences ->
-      preferences[KEY_CREDENTIAL_CIPHERTEXT] = null
-      preferences[KEY_CREDENTIAL_PROFILE_ID] = null
-      preferences[KEY_LAST_USED_AT] = null
+      preferences.remove(KEY_CREDENTIAL_CIPHERTEXT)
+      preferences.remove(KEY_CREDENTIAL_PROFILE_ID)
+      preferences.remove(KEY_LAST_USED_AT)
     }
   }
 
   /** Local format validation only — no network call. */
-  fun validate(credentials: ApiCredentials): CredentialValidationResult {
-    if (credentials.apiId < ApiCredentials.MIN_API_ID ||
-        credentials.apiId > ApiCredentials.MAX_API_ID) {
-      return CredentialValidationResult.Invalid(
-        "API ID must be a positive integer within TDLib's accepted range."
-      )
-    }
-    if (credentials.apiHash.isBlank()) {
-      return CredentialValidationResult.Invalid("API hash must not be empty.")
-    }
-    return CredentialValidationResult.Valid
-  }
+  fun validate(credentials: ApiCredentials): CredentialValidationResult =
+    validateCredentials(credentials)
 }

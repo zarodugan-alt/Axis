@@ -3,9 +3,10 @@ package app.cloudvault.android.core.settings
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKeys
+import android.util.Base64
 import java.security.GeneralSecurityException
+import java.security.KeyStore
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -16,10 +17,10 @@ import javax.crypto.spec.GCMParameterSpec
  * Keystore with a non-exportable AES key and AES/GCM.
  *
  * Security properties:
- * - Key never leaves the Keystore (setIsExtractionEnabled(false)).
+ * - Key never leaves the Keystore (AndroidKeyStore SecretKeys are non-exportable by design).
  * - Fresh IV/nonce (12 bytes) per encryption operation.
  * - Ciphertext, IV, and format version are stored — never plaintext secrets.
- * - Not backed up (android:backupExcluded handled at manifest level).
+ * - Not backed up (android:allowBackup="false" handled at manifest level).
  */
 object CredentialEncryption {
 
@@ -30,15 +31,14 @@ object CredentialEncryption {
   private const val FORMAT_VERSION: Byte = 1
 
   /**
-   * Encrypts plaintext and returns base64(ciphertext || iv || version).
+   * Encrypts plaintext and returns base64(version || iv || ciphertext).
    * A fresh IV is generated for every call.
    */
   fun encrypt(context: Context, plaintext: String): String {
-    val secretKey = getOrCreateKey(context)
+    val secretKey = getOrCreateKey()
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    val iv = ByteArray(GCM_IV_LENGTH)
-    java.security.SecureRandom().nextBytes(iv)
-    cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+    cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+    val iv = cipher.iv ?: ByteArray(GCM_IV_LENGTH).also { SecureRandom().nextBytes(it) }
     val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
     return encode(iv, ciphertext)
   }
@@ -49,7 +49,7 @@ object CredentialEncryption {
    */
   fun decrypt(context: Context, ciphertextIvVersion: String): String {
     val (iv, ciphertext) = decode(ciphertextIvVersion)
-    val secretKey = getOrCreateKey(context)
+    val secretKey = getOrCreateKey()
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
     return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
@@ -60,11 +60,11 @@ object CredentialEncryption {
     out[0] = FORMAT_VERSION
     System.arraycopy(iv, 0, out, 1, iv.size)
     System.arraycopy(ciphertext, 0, out, 1 + iv.size, ciphertext.size)
-    return android.util.Base64.encodeToString(out, android.util.Base64.NO_WRAP)
+    return Base64.encodeToString(out, Base64.NO_WRAP)
   }
 
   private fun decode(ciphertextIvVersion: String): Pair<ByteArray, ByteArray> {
-    val raw = android.util.Base64.decode(ciphertextIvVersion, android.util.Base64.NO_WRAP)
+    val raw = Base64.decode(ciphertextIvVersion, Base64.NO_WRAP)
     require(raw.size >= 1 + GCM_IV_LENGTH) { "Malformed ciphertext" }
     require(raw[0] == FORMAT_VERSION) { "Unsupported format version" }
     val iv = ByteArray(GCM_IV_LENGTH)
@@ -75,39 +75,36 @@ object CredentialEncryption {
   }
 
   @Synchronized
-  private fun getOrCreateKey(context: Context): SecretKey {
+  private fun getOrCreateKey(): SecretKey {
     return try {
-      // Try to load existing non-exportable key.
-      val keyGenerator = KeyGenerator.getInstance(
-        KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
-      )
-      // If the key was invalidated (e.g. user lock screen removed), this will
-      // throw on init; we catch below and recreate.
-      keyGenerator.init(
-        KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-          .setKeySize(KEY_SIZE)
-          .setUserAuthenticationRequired(false)
-          .setIsExtractionEnabled(false)
-          .build()
-      )
-      keyGenerator.generateKey()
+      val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+      val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+      if (existingKey != null) {
+        existingKey
+      } else {
+        generateKey()
+      }
     } catch (e: GeneralSecurityException) {
-      // Keystore unavailable or key invalidated: recreate.
-      val keyGenerator = KeyGenerator.getInstance(
-        KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
-      )
-      keyGenerator.init(
-        KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-          .setKeySize(KEY_SIZE)
-          .setUserAuthenticationRequired(false)
-          .setIsExtractionEnabled(false)
-          .build()
-      )
-      keyGenerator.generateKey()
+      generateKey()
     }
+  }
+
+  private fun generateKey(): SecretKey {
+    val keyGenerator = KeyGenerator.getInstance(
+      KeyProperties.KEY_ALGORITHM_AES,
+      "AndroidKeyStore",
+    )
+    keyGenerator.init(
+      KeyGenParameterSpec.Builder(
+        KEY_ALIAS,
+        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+      )
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(KEY_SIZE)
+        .setUserAuthenticationRequired(false)
+        .build(),
+    )
+    return keyGenerator.generateKey()
   }
 }

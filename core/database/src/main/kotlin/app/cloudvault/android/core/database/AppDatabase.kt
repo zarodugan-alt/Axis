@@ -1,14 +1,29 @@
 package app.cloudvault.android.core.database
 
 import android.content.Context
-import app.cloudvault.android.core.database.entity.*
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-import javax.inject.Inject
-import javax.inject.Singleton
+import app.cloudvault.android.core.database.dao.CloudItemDao
+import app.cloudvault.android.core.database.dao.FolderDao
+import app.cloudvault.android.core.database.dao.FolderItemDao
+import app.cloudvault.android.core.database.dao.ItemTagDao
+import app.cloudvault.android.core.database.dao.SourceSyncCursorDao
+import app.cloudvault.android.core.database.dao.StorageSourceDao
+import app.cloudvault.android.core.database.dao.TagDao
+import app.cloudvault.android.core.database.dao.TransferDao
+import app.cloudvault.android.core.database.dao.WorkspaceDao
+import app.cloudvault.android.core.database.entity.CloudItemEntity
+import app.cloudvault.android.core.database.entity.FolderEntity
+import app.cloudvault.android.core.database.entity.FolderItemEntity
+import app.cloudvault.android.core.database.entity.FtsCloudItemEntity
+import app.cloudvault.android.core.database.entity.ItemTagEntity
+import app.cloudvault.android.core.database.entity.SourceSyncCursorEntity
+import app.cloudvault.android.core.database.entity.StorageSourceEntity
+import app.cloudvault.android.core.database.entity.TagEntity
+import app.cloudvault.android.core.database.entity.TransferEntity
+import app.cloudvault.android.core.database.entity.WorkspaceEntity
 
 /**
  * CloudVault organizational database. Encrypted with SQLCipher via the
@@ -32,7 +47,7 @@ import javax.inject.Singleton
     TransferEntity::class,
   ],
   version = 1,
-  exportSchema = false
+  exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -49,6 +64,8 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     @Volatile private var instance: AppDatabase? = null
 
+    val FUTURE_MIGRATIONS: List<Migration> = emptyList()
+
     fun getInstance(context: Context): AppDatabase =
       instance ?: synchronized(this) {
         instance ?: buildDatabase(context).also { instance = it }
@@ -56,13 +73,10 @@ abstract class AppDatabase : RoomDatabase() {
 
     private fun buildDatabase(context: Context): AppDatabase {
       return Room.databaseBuilder(context, AppDatabase::class.java, "cloudvault.db")
-        .addTypeConverters(TypeConverters())
-        .addMigrations() // no migrations yet; schema v1 is initial
+        .addMigrations(*FUTURE_MIGRATIONS.toTypedArray())
         .build()
     }
   }
 }
 
-// Placeholder for future non-destructive migrations. Add here when schema
-// version is bumped; never use destructive migration as the normal mechanism.
-val FUTURE_MIGRATIONS: List<androidx.room.migration.Migration> = emptyList()
+val FUTURE_MIGRATIONS: List<Migration> = AppDatabase.FUTURE_MIGRATIONS

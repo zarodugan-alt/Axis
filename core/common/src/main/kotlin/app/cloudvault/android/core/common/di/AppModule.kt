@@ -19,5 +19,5 @@ object AppModule {
 
   @Provides
   @Singleton
-  fun provideClock(): Clock = SystemClock
+  fun provideClock(): Clock = SystemClock()
 }

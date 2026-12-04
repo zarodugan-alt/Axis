@@ -6,9 +6,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.suspendCancellableContinuation
 import kotlinx.coroutines.withContext
+import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Owns exactly one active TDLib [Client] for the active workspace.
@@ -25,11 +29,14 @@ import java.util.concurrent.atomic.AtomicLong
  */
 class TdLibClientGateway private constructor() {
 
-  private val client: TdApi.Client by lazy {
-    TdApi.Client.create(
-      updateHandler = ::onTdLibResult,
-      updateExceptionHandler = null,
-      defaultExceptionHandler = null,
+  private val clientCreated = AtomicBoolean(false)
+
+  val client: Client by lazy {
+    clientCreated.set(true)
+    Client.create(
+      Client.ResultHandler { result -> onTdLibResult(result) },
+      null,
+      null,
     )
   }
 
@@ -58,7 +65,7 @@ class TdLibClientGateway private constructor() {
   /**
    * Execute a TDLib request as a cancellable suspend function.
    * Throws [TdLibException] for TDLib [TdApi.Error] results.
-   * Rejects with [IllegalStateException] if the gateway is closed.
+   * Rejects with [IllegalArgumentException] if the gateway is closed.
    */
   suspend fun <T : TdApi.Object> execute(request: TdApi.Function<T>): T =
     withContext(AppDispatchers.io) {
@@ -67,13 +74,21 @@ class TdLibClientGateway private constructor() {
         val id = nextRequestId.incrementAndGet()
         pendingRequests[id] = continuation
         continuation.invokeOnCancellation { pendingRequests.remove(id) }
-        client.send(request, { result ->
-          val cont = pendingRequests.remove(id)
-          cont?.resume(result)
-        }, { exception ->
-          val cont = pendingRequests.remove(id)
-          cont?.resumeWithException(TdLibException(exception.message ?: "TDLib request failed"))
-        })
+        client.send(
+          request,
+          Client.ResultHandler { result ->
+            val cont = pendingRequests.remove(id)
+            if (cont != null && cont.isActive) {
+              cont.resume(result)
+            }
+          },
+          Client.ExceptionHandler { exception ->
+            val cont = pendingRequests.remove(id)
+            if (cont != null && cont.isActive) {
+              cont.resumeWithException(TdLibException(exception?.message ?: "TDLib request failed"))
+            }
+          },
+        )
       }.let { result ->
         if (result is TdApi.Error) {
           throw TdLibException("${result.code}: ${result.message}", result.code)
@@ -86,7 +101,6 @@ class TdLibClientGateway private constructor() {
   /**
    * Route an incoming TDLib object. Updates are published to [updates] in
    * arrival order to preserve TDLib's update ordering. Errors go to [lastError].
-   * Responses are handled by the calling coroutine via continuation.
    */
   private fun onTdLibResult(result: TdApi.Object) {
     when (result) {
@@ -110,11 +124,7 @@ class TdLibClientGateway private constructor() {
       is TdApi.UpdateFile,
       is TdApi.UpdateFileGenerationStart,
       is TdApi.UpdateFileGenerationStop -> {
-        try {
-          _updates.tryEmit(result)
-        } catch (e: Exception) {
-          // Buffer full; drop non-critical update rather than block.
-        }
+        _updates.tryEmit(result)
       }
       is TdApi.Error -> {
         _lastError.tryEmit("TDLib error ${result.code}")
@@ -127,21 +137,21 @@ class TdLibClientGateway private constructor() {
 
   /** Close the TDLib client and abandon pending requests. Idempotent. */
   suspend fun close() {
-    closed = true
-    pendingRequests.values.forEach { it.cancel() }
-    pendingRequests.clear()
-    if (::client.isInitialized) {
+    if (clientCreated.get() && !closed) {
       try {
         execute(TdApi.Close())
       } catch (e: Exception) {
         // Ignore close errors.
       }
     }
+    closed = true
+    pendingRequests.values.forEach { it.cancel() }
+    pendingRequests.clear()
   }
 
   /** Log out then close. Idempotent. */
   suspend fun logout() {
-    if (!closed) {
+    if (clientCreated.get() && !closed) {
       try {
         execute(TdApi.LogOut())
       } catch (e: Exception) {
@@ -153,4 +163,4 @@ class TdLibClientGateway private constructor() {
 }
 
 /** Typed TDLib failure. */
-class TdLibException(message: String, val code: Int = -1) : Exception(message)
+class TdLibException(override val message: String, val code: Int = -1) : Exception(message)

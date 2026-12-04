@@ -1,16 +1,19 @@
 package app.cloudvault.android.core.database.dao
 
-import app.cloudvault.android.core.database.entity.FolderItemEntity
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.Query
 import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import app.cloudvault.android.core.database.entity.FolderItemEntity
 
 @Dao
 interface FolderItemDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(folderItem: FolderItemEntity)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun addToFolder(folderItem: FolderItemEntity)
 
   @Query("SELECT * FROM folder_item WHERE folderId = :folderId")
   suspend fun findByFolder(folderId: String): List<FolderItemEntity>

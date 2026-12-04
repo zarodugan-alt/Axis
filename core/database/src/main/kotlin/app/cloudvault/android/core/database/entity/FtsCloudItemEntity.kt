@@ -2,22 +2,10 @@ package app.cloudvault.android.core.database.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.PrimaryKey
+import androidx.room.Fts4
 
-@Entity(
-  tableName = "cloud_item_fts",
-  primaryKeys = ["localItemId"],
-  foreignKeys = [
-    ForeignKey(
-      entity = CloudItemEntity::class,
-      parentColumns = ["localItemId"],
-      childColumns = ["localItemId"],
-      onDelete = ForeignKey.CASCADE
-    )
-  ]
-)
+@Entity(tableName = "cloud_item_fts")
+@Fts4
 data class FtsCloudItemEntity(
   @ColumnInfo(name = "localItemId") val localItemId: String,
   @ColumnInfo(name = "originalFileName") val originalFileName: String?,

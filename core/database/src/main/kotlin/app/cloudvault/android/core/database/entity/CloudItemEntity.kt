@@ -4,7 +4,6 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import androidx.room.PrimaryKey
 
 @Entity(
   tableName = "cloud_item",
@@ -14,16 +13,16 @@ import androidx.room.PrimaryKey
       entity = StorageSourceEntity::class,
       parentColumns = ["localSourceId"],
       childColumns = ["sourceId"],
-      onDelete = ForeignKey.CASCADE
-    )
+      onDelete = ForeignKey.CASCADE,
+    ),
   ],
   indices = [
     Index(value = ["telegramChatId", "telegramMessageId"], unique = true),
     Index(value = ["sourceId"]),
-    Index(value = ["mediaType"]),
+    Index(value = ["itemKind"]),
     Index(value = ["availability"]),
     Index(value = ["appUploadId"]),
-  ]
+  ],
 )
 data class CloudItemEntity(
   @ColumnInfo(name = "localItemId") val localItemId: String,

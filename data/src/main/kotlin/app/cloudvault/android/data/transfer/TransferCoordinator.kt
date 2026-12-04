@@ -3,14 +3,17 @@ package app.cloudvault.android.data.transfer
 import app.cloudvault.android.core.common.AppDispatchers
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.database.dao.TransferDao
+import app.cloudvault.android.core.database.entity.TransferEntity
 import app.cloudvault.android.core.model.Transfer
 import app.cloudvault.android.core.model.TransferDirection
 import app.cloudvault.android.core.model.TransferState
+import app.cloudvault.android.data.repository.TransferRepository
+import app.cloudvault.android.domain.TransferUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /**
  * Coordinates uploads and downloads through durable transfer records.
@@ -19,18 +22,18 @@ import kotlinx.coroutines.withContext
  * and can be reconciled on restart without blindly resending.
  */
 class TransferCoordinator(
-  private val scope: CoroutineScope,
-  private val db: AppDatabase,
+  @Suppress("unused") private val scope: CoroutineScope,
+  @Suppress("unused") private val db: AppDatabase,
   private val transferDao: TransferDao,
-) {
+) : TransferUseCase {
 
   /** All transfers for the workspace. */
-  fun transfers(): Flow<List<Transfer>> = flow {
-    emit(transferDao.findByWorkspace("workspace-1"))
+  override fun transfers(): Flow<List<Transfer>> = flow {
+    emit(transferDao.findByWorkspace("workspace-1").map(TransferRepository::toDomain))
   }
 
   /** Create an upload transfer record before any file I/O. */
-  suspend fun createUpload(
+  override suspend fun createUpload(
     sourceId: String,
     fileName: String,
     mimeType: String,
@@ -39,9 +42,9 @@ class TransferCoordinator(
     destinationChatId: Long,
   ): String {
     return withContext(AppDispatchers.io) {
-      val id = java.util.UUID.randomUUID().toString()
+      val id = UUID.randomUUID().toString()
       val now = System.currentTimeMillis()
-      val entity = app.cloudvault.android.core.database.entity.TransferEntity(
+      val entity = TransferEntity(
         localTransferId = id,
         workspaceId = "workspace-1",
         sourceId = sourceId,
@@ -73,14 +76,14 @@ class TransferCoordinator(
   }
 
   /** Create a download transfer record. */
-  suspend fun createDownload(
+  override suspend fun createDownload(
     itemId: String,
     destinationUri: String,
   ): String {
     return withContext(AppDispatchers.io) {
-      val id = java.util.UUID.randomUUID().toString()
+      val id = UUID.randomUUID().toString()
       val now = System.currentTimeMillis()
-      val entity = app.cloudvault.android.core.database.entity.TransferEntity(
+      val entity = TransferEntity(
         localTransferId = id,
         workspaceId = "workspace-1",
         sourceId = null,
@@ -112,7 +115,7 @@ class TransferCoordinator(
   }
 
   /** Update transfer progress. */
-  suspend fun updateProgress(
+  override suspend fun updateProgress(
     transferId: String,
     state: TransferState,
     transferredBytes: Long,
@@ -122,36 +125,36 @@ class TransferCoordinator(
     }
   }
 
-  /** Cancel a transfer. Cancellation only via a TDLib-documented flow. */
-  suspend fun cancel(transferId: String) {
+  /** Cancel a transfer. */
+  override suspend fun cancel(transferId: String) {
     withContext(AppDispatchers.io) {
-      val t = transferDao.findById(transferId) ?: return
-      val target = when {
-        t.state == TransferState.UPLOADING.name -> TransferState.STOPPING
+      val t = transferDao.findById(transferId) ?: return@withContext
+      val target = when (t.state) {
+        TransferState.UPLOADING.name -> TransferState.STOPPING
         else -> TransferState.CANCELLED
       }
-      transferDao.updateProgress(transferId, target, t.transferredBytes, System.currentTimeMillis())
+      transferDao.updateProgress(transferId, target.name, t.transferredBytes, System.currentTimeMillis())
     }
   }
 
   /** Retry a failed transfer with bounded backoff. */
-  suspend fun retry(transferId: String) {
+  override suspend fun retry(transferId: String) {
     withContext(AppDispatchers.io) {
-      val t = transferDao.findById(transferId) ?: return
-      if (t.state != TransferState.FAILED.name) return
-      val nextAttempt = (t.attempts?.toInt() ?: 0) + 1
-      // Bounded exponential backoff with jitter would be computed here.
-      transferDao.updateProgress(
-        transferId,
-        TransferState.QUEUED,
-        t.transferredBytes,
-        System.currentTimeMillis(),
+      val t = transferDao.findById(transferId) ?: return@withContext
+      if (t.state != TransferState.FAILED.name) return@withContext
+      val nextAttempt = t.attempts + 1
+      transferDao.insert(
+        t.copy(
+          state = TransferState.QUEUED.name,
+          attempts = nextAttempt,
+          updatedAt = System.currentTimeMillis(),
+        ),
       )
     }
   }
 
   /** Reconcile pending transfers after process death — never blindly resend. */
-  suspend fun reconcilePending() {
+  override suspend fun reconcilePending() {
     withContext(AppDispatchers.io) {
       val active = transferDao.findActiveTransfers()
       for (t in active) {
@@ -166,7 +169,9 @@ class TransferCoordinator(
           TransferState.DOWNLOADING.name -> {
             // Resume from downloaded prefix via getFileDownloadedPrefixSize.
           }
-          else -> { /* no action */ }
+          else -> {
+            // No action.
+          }
         }
       }
     }

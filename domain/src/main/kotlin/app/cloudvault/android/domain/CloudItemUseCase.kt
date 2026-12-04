@@ -4,20 +4,19 @@ import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.model.MediaType
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.PagingSource
 
 /**
  * Use case: browsing, searching, and organizing indexed cloud items.
  */
 interface CloudItemUseCase {
 
-  /** Paged stream of items in a source. */
+  /** Stream of items in a source. */
   fun sourceItems(sourceId: String): Flow<List<CloudItem>>
 
-  /** Paged stream of items in a folder. */
+  /** Stream of items in a folder. */
   fun folderItems(folderId: String): Flow<List<CloudItem>>
 
-  /** Search items across sources (FTS). */
+  /** Search items across sources. */
   fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>>
 
   /** Get a single item. */

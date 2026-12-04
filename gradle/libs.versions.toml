@@ -1,22 +1,9 @@
 [versions]
-# ---------------------------------------------------------------------------
-# CloudVault dependency catalog
-# All versions are pinned. Resolved versions are documented in docs/DEPENDENCIES.md.
-# Compatibility matrix derived from a tested upstream Android project (Now in
-# Android, 2026) where available; versions not present there are current stable
-# releases selected for compatibility with AGP 9.3 / Kotlin 2.3 / JDK 17.
-#
-# NOTE: These versions cannot be resolution-verified in this sandbox because
-# Maven/Google/Gradle artifact hosts are unreachable. The exact compatibility
-# of every combination must be confirmed with a real ./gradlew build on a
-# machine with the Android SDK/NDK and JDK 17.
-# ---------------------------------------------------------------------------
-
 # Build tooling
 agp = "9.3.2"
 gradle = "9.7.1"
 kotlin = "2.3.0"
-ksp = "2.3.0"
+ksp = "2.3.4"
 androidDesugarJdkLibs = "2.1.4"
 androidTools = "32.3.2"
 
@@ -24,20 +11,13 @@ androidTools = "32.3.2"
 androidxActivity = "1.9.3"
 androidxAppCompat = "1.7.0"
 androidxBrowser = "1.8.0"
-androidxComposeBom = "2025.09.01"
-androidxComposeFoundation = "1.8.0-alpha07"
-androidxComposeMaterial3Adaptive = "1.1.0-rc01"
-androidxComposeMaterial3AdaptiveNavigation3 = "1.3.0-alpha04"
-androidxComposeRuntimeTracing = "1.7.6"
+androidxComposeBom = "2026.02.01"
 androidxCore = "1.15.0"
 androidxCoreSplashscreen = "1.0.1"
 androidxDataStore = "1.2.0"
 androidxEspresso = "3.6.1"
-androidxHiltLifecycleViewModelCompose = "1.3.0-alpha02"
 androidxLifecycle = "2.10.0"
-androidxLintGradle = "1.0.0-alpha03"
 androidxNavigation = "2.8.5"
-androidxNavigation3 = "1.2.0"
 androidxProfileinstaller = "1.4.1"
 androidxSavedStateCompose = "1.3.1"
 androidxTestCore = "1.7.0-rc01"
@@ -48,14 +28,14 @@ androidxTracing = "1.3.0-alpha02"
 androidxUiAutomator = "2.3.0"
 androidxWindowManager = "1.3.0"
 androidxWork = "2.10.0"
+androidxSqlite = "2.4.0"
 
-# Compose UI
+# Compose UI / Images
 coil = "2.7.0"
 
-# Dependency verification / static analysis
+# DI / Database / Testing
 hilt = "2.59"
 hiltExt = "1.2.0"
-jacoco = "0.8.12"
 junit4 = "4.13.2"
 kotlinxCoroutines = "1.10.1"
 kotlinxDatetime = "0.6.1"
@@ -64,37 +44,33 @@ robolectric = "4.16"
 room = "2.8.3"
 turbine = "1.2.0"
 truth = "1.4.4"
-uiTestJunit4 = "1.9.0-rc01"
 
-# Media3 (audio/video playback). Not part of the reference catalog; current
-# stable releases selected for AGP 9.3 / Kotlin 2.3 compatibility.
-media3Exoplayer = "1.6.1"
-media3Common = "1.6.1"
-media3Datasource = "1.6.1"
+# Media3 (audio/video playback)
+media3 = "1.6.1"
 
 # SQLCipher for Android (community edition, open source)
-sqlcipher = "4.6.0"
+sqlcipher = "4.6.1"
 
 # AndroidX Biometric (optional app lock, separate from Telegram 2FA)
-biometric = "1.2.0"
+biometric = "1.1.0"
 
 # Paging 3
-paging = "3.3.0"
+paging = "3.3.6"
 
 # TDLib (pinned to exact revision; see tools/tdlib/TDLIB_VERSION)
-tdlib = "1.8.71"
+tdlib = "1.8.63"
 tdlibRevision = "f10611ee1f03f91ddae8185483a1ccfd3d664668"
 
-# OpenSSL (built per TDLib official Android scripts)
+# OpenSSL
 openssl = "OpenSSL_1_1_1w"
 
-# Android SDK / NDK (referenced by TDLib build scripts and local.properties)
+# Android SDK / NDK
 androidSdk = "commandlinetools-linux-13114758_latest.zip"
 ndk = "23.2.8568313"
 cmake = "3.22.1"
-compileSdk = "34"
+compileSdk = "36"
 minSdk = "24"
-targetSdk = "34"
+targetSdk = "35"
 
 [libraries]
 # --- AndroidX core ---
@@ -106,23 +82,20 @@ androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscree
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version = "1.8.0" }
 
 # --- Compose / UI ---
-androidx-compose-bom = { group = "androidx.compose", name = "compose-bom-alpha", version.ref = "androidxComposeBom" }
-androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "androidxComposeFoundation" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-androidx-compose-material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive", version.ref = "androidxComposeMaterial3Adaptive" }
-androidx-compose-material3-adaptive-layout = { group = "androidx.compose.material3.adaptive", name = "adaptive-layout", version.ref = "androidxComposeMaterial3Adaptive" }
-androidx-compose-material3-adaptive-navigation = { group = "androidx.compose.material3.adaptive", name = "adaptive-navigation", version.ref = "androidxComposeMaterial3Adaptive" }
-androidx-compose-material3-adaptive-navigation3 = { group = "androidx.compose.material3.adaptive", name = "adaptive-navigation3", version.ref = "androidxComposeMaterial3AdaptiveNavigation3" }
 androidx-compose-material3-navigationSuite = { group = "androidx.compose.material3", name = "material3-adaptive-navigation-suite" }
 androidx-compose-material3-windowSizeClass = { group = "androidx.compose.material3", name = "material3-window-size-class" }
 androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
-androidx-compose-runtime-tracing = { group = "androidx.compose.runtime", name = "runtime-tracing", version.ref = "androidxComposeRuntimeTracing" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-ui-util = { group = "androidx.compose.ui", name = "ui-util" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
 # --- Lifecycle ---
 androidx-lifecycle-runtimeCompose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
@@ -130,36 +103,39 @@ androidx-lifecycle-runtimeTesting = { group = "androidx.lifecycle", name = "life
 androidx-lifecycle-viewModel = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "androidxLifecycle" }
 androidx-lifecycle-viewModelCompose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
 androidx-lifecycle-viewModel-testing = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-testing", version.ref = "androidxLifecycle" }
+
 # --- Hilt ---
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
 hilt-core = { group = "com.google.dagger", name = "hilt-core", version.ref = "hilt" }
 hilt-ext-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "hiltExt" }
-hilt-ext-lifecycle-viewModelCompose = { group = "androidx.hilt", name = "hilt-lifecycle-viewmodel-compose", version.ref = "androidxHiltLifecycleViewModelCompose" }
 hilt-ext-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltExt" }
+kotlin-metadata = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 
 # --- Navigation ---
 androidx-navigation = { group = "androidx.navigation", name = "navigation-runtime-ktx", version.ref = "androidxNavigation" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "androidxNavigation" }
 androidx-navigation-testing = { group = "androidx.navigation", name = "navigation-testing", version.ref = "androidxNavigation" }
-androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "androidxNavigation3" }
-androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "androidxNavigation3" }
 
 # --- DataStore ---
 androidx-datastore = { group = "androidx.datastore", name = "datastore", version.ref = "androidxDataStore" }
 androidx-datastore-core = { group = "androidx.datastore", name = "datastore-core", version.ref = "androidxDataStore" }
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "androidxDataStore" }
 
 # --- WorkManager ---
 androidx-work-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "androidxWork" }
 androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "androidxWork" }
 
-# --- Room ---
+# --- Room & SQLCipher ---
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-room-paging = { group = "androidx.room", name = "room-paging", version.ref = "room" }
-androidx-sqlcipher = { group = "net.sqlcipher", name = "sqlcipher-for-android", version.ref = "sqlcipher" }
+androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+androidx-sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "androidxSqlite" }
+androidx-sqlite-ktx = { group = "androidx.sqlite", name = "sqlite-ktx", version.ref = "androidxSqlite" }
+sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipher" }
 
 # --- Paging 3 ---
 androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime-ktx", version.ref = "paging" }
@@ -171,9 +147,9 @@ coil-kt-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "
 coil-kt-svg = { group = "io.coil-kt", name = "coil-svg", version.ref = "coil" }
 
 # --- Media3 ---
-media3-exoplayer = { group = "androidx.media3", name = "exoplayer", version.ref = "media3Exoplayer" }
-media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3Common" }
-media3-datasource = { group = "androidx.media3", name = "media3-datasource", version.ref = "media3Datasource" }
+media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
+media3-datasource = { group = "androidx.media3", name = "media3-datasource", version.ref = "media3" }
 
 # --- Biometric ---
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
@@ -182,18 +158,17 @@ androidx-biometric = { group = "androidx.biometric", name = "biometric", version
 androidx-savedstate-compose = { group = "androidx.savedstate", name = "savedstate-compose", version.ref = "androidxSavedStateCompose" }
 
 # --- Window ---
-androidx-window-manager = { group = "androidx.window", name = "window-manager", version.ref = "androidxWindowManager" }
+androidx-window = { group = "androidx.window", name = "window", version.ref = "androidxWindowManager" }
 
 # --- Kotlin stdlib / coroutines / serialization ---
 kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib-jdk8", version.ref = "kotlin" }
-kotlin-stdlib-common = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib-common", version.ref = "kotlin" }
+kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
-kotlinx-serialization-json-jvm = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json-jvm", version.ref = "kotlinxSerializationJson" }
 
 # --- Testing ---
 junit = { module = "junit:junit", version.ref = "junit4" }
@@ -206,19 +181,13 @@ androidx-tracing-ktx = { group = "androidx.tracing", name = "tracing-ktx", versi
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
-
-# --- Plugins (classpath) ---
-android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
-kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 android-desugarJdkLibs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "androidDesugarJdkLibs" }
-androidx-lint-gradle = { group = "com.android.tools.lint", name = "lint-gradle", version.ref = "androidxLintGradle" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidLibrary = { id = "com.android.library", version.ref = "agp" }
-kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlinKsp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+room = { id = "androidx.room", version.ref = "room" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlinComposeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlinKapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }

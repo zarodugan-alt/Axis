@@ -3,8 +3,11 @@ package app.cloudvault.android.data.repository
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.database.dao.CloudItemDao
 import app.cloudvault.android.core.database.dao.FolderItemDao
-import app.cloudvault.android.core.database.dao.TagDao
 import app.cloudvault.android.core.database.dao.ItemTagDao
+import app.cloudvault.android.core.database.dao.TagDao
+import app.cloudvault.android.core.database.entity.CloudItemEntity
+import app.cloudvault.android.core.database.entity.FolderItemEntity
+import app.cloudvault.android.core.database.entity.ItemTagEntity
 import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.model.MediaType
@@ -20,26 +23,28 @@ import kotlinx.coroutines.flow.flow
 class CloudItemRepository(
   private val cloudItemDao: CloudItemDao,
   private val folderItemDao: FolderItemDao,
-  private val tagDao: TagDao,
+  @Suppress("unused") private val tagDao: TagDao,
   private val itemTagDao: ItemTagDao,
-  private val db: AppDatabase,
+  @Suppress("unused") private val db: AppDatabase,
 ) : CloudItemUseCase {
 
   override fun sourceItems(sourceId: String): Flow<List<CloudItem>> = flow {
-    emit(cloudItemDao.findBySource(sourceId))
+    emit(cloudItemDao.findBySource(sourceId).map(::toDomain))
   }
 
   override fun folderItems(folderId: String): Flow<List<CloudItem>> = flow {
-    // join via folder_item; simplified
-    emit(emptyList())
+    val memberships = folderItemDao.findByFolder(folderId)
+    val items = memberships.mapNotNull { m -> cloudItemDao.findById(m.itemId)?.let(::toDomain) }
+    emit(items)
   }
 
   override fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>> = flow {
-    emit(cloudItemDao.search(query, 50, 0))
+    val results = cloudItemDao.search(query, mediaType?.name, 50, 0)
+    emit(results.map(::toDomain))
   }
 
   override fun item(itemId: String): Flow<CloudItem?> = flow {
-    emit(cloudItemDao.findById(itemId))
+    emit(cloudItemDao.findById(itemId)?.let(::toDomain))
   }
 
   override suspend fun setAvailability(itemId: String, availability: ItemAvailability) {
@@ -49,11 +54,11 @@ class CloudItemRepository(
   override suspend fun setFolderMembership(itemId: String, folderId: String, add: Boolean) {
     if (add) {
       folderItemDao.addToFolder(
-        app.cloudvault.android.core.database.entity.FolderItemEntity(
+        FolderItemEntity(
           folderId = folderId,
           itemId = itemId,
           addedAt = System.currentTimeMillis(),
-        )
+        ),
       )
     } else {
       folderItemDao.remove(folderId, itemId)
@@ -61,6 +66,50 @@ class CloudItemRepository(
   }
 
   override suspend fun setTag(itemId: String, tagId: String, add: Boolean) {
-    // tag add/remove via item_tag; simplified
+    if (add) {
+      itemTagDao.insert(
+        ItemTagEntity(
+          itemId = itemId,
+          tagId = tagId,
+          addedAt = System.currentTimeMillis(),
+        ),
+      )
+    } else {
+      itemTagDao.remove(itemId, tagId)
+    }
   }
+
+  private fun toDomain(entity: CloudItemEntity): CloudItem = CloudItem(
+    id = entity.localItemId,
+    workspaceId = entity.workspaceId,
+    sourceId = entity.sourceId,
+    telegramChatId = entity.telegramChatId,
+    telegramMessageId = entity.telegramMessageId,
+    mediaAlbumId = entity.mediaAlbumId,
+    mediaType = runCatching { MediaType.valueOf(entity.itemKind) }.getOrDefault(MediaType.OTHER),
+    originalFileName = entity.originalFileName,
+    displayName = entity.displayName,
+    extension = entity.extension ?: "",
+    mimeType = entity.mimeType ?: "application/octet-stream",
+    sizeBytes = entity.sizeBytes,
+    caption = entity.caption,
+    messageDate = entity.messageDate,
+    editDate = entity.editDate,
+    durationSeconds = entity.durationSeconds,
+    width = entity.width,
+    height = entity.height,
+    tdlibFileId = entity.tdlibFileId,
+    remoteFileId = entity.remoteFileId,
+    remoteUniqueId = entity.remoteUniqueId,
+    thumbnailFileId = entity.thumbnailFileId,
+    localFilePath = entity.localFilePath,
+    thumbnailCachePath = entity.thumbnailCachePath,
+    appUploadId = entity.appUploadId,
+    sha256 = entity.sha256,
+    availability = runCatching { ItemAvailability.valueOf(entity.availability) }
+      .getOrDefault(ItemAvailability.AVAILABLE),
+    createdAt = entity.createdAt,
+    updatedAt = entity.updatedAt,
+    lastVerifiedAt = entity.lastVerifiedAt,
+  )
 }

@@ -1,24 +1,45 @@
 package app.cloudvault.android.app.ui.screen
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.*
+import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
+import app.cloudvault.android.core.designsystem.component.NeonCard
+import app.cloudvault.android.core.designsystem.component.NeonChip
+import app.cloudvault.android.core.designsystem.component.NeonDivider
+import app.cloudvault.android.core.designsystem.component.NeonFilledButton
+import app.cloudvault.android.core.designsystem.component.NeonIconButton
+import app.cloudvault.android.core.designsystem.component.NeonSection
+import app.cloudvault.android.core.designsystem.component.NeonTextField
 import app.cloudvault.android.core.designsystem.theme.ColorPalette
-import app.cloudvault.android.core.designsystem.theme.CloudVaultTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourceDetailScreen(
   sourceId: String,
   onNavigateTo: (NavDestination) -> Unit,
 ) {
   val isCreate = sourceId.isBlank()
+  var channelInput by remember { mutableStateOf("") }
+  var isPublicType by remember { mutableStateOf(true) }
 
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -26,7 +47,7 @@ fun SourceDetailScreen(
   ) {
     TopAppBar(
       title = { Text(if (isCreate) "Create Storage Channel" else "Connect Channel") },
-      colors = TopAppBarDefaults.smallTopAppBarColors(
+      colors = TopAppBarDefaults.topAppBarColors(
         containerColor = ColorPalette.Charcoal,
       ),
       navigationIcon = {
@@ -40,8 +61,11 @@ fun SourceDetailScreen(
 
     NeonSection(
       title = if (isCreate) "Private Storage Channel" else "Connect Existing Channel",
-      subtitle = if (isCreate) "Creates a private Telegram channel owned by CloudVault. Writable uploads only."
-               else "Connect a public or private channel already accessible to your account. Read-only.",
+      subtitle = if (isCreate) {
+        "Creates a private Telegram channel owned by CloudVault. Writable uploads only."
+      } else {
+        "Connect a public or private channel already accessible to your account. Read-only."
+      },
     )
 
     NeonCard(modifier = Modifier.fillMaxWidth()) {
@@ -53,10 +77,11 @@ fun SourceDetailScreen(
         )
         Spacer(modifier = Modifier.height(8.dp))
         NeonTextField(
-          value = remember { "" },
-          onValueChange = { },
+          value = channelInput,
+          onValueChange = { channelInput = it },
           label = if (isCreate) "e.g. My Private Vault" else "e.g. @username or https://t.me/+invite",
           placeholder = if (isCreate) "Enter channel name" else "Paste channel link or username",
+          modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -73,14 +98,16 @@ fun SourceDetailScreen(
           ) {
             NeonChip(
               label = "Public",
-              selected = true,
+              selected = isPublicType,
               accent = ColorPalette.NeonCyan,
+              onClick = { isPublicType = true },
               modifier = Modifier.weight(1f),
             )
             NeonChip(
               label = "Private (Invite Link)",
-              selected = false,
+              selected = !isPublicType,
               accent = ColorPalette.NeonMagenta,
+              onClick = { isPublicType = false },
               modifier = Modifier.weight(1f),
             )
           }
@@ -89,7 +116,7 @@ fun SourceDetailScreen(
 
         NeonFilledButton(
           onClick = { /* handled by ViewModel */ },
-          enabled = true,
+          enabled = channelInput.isNotBlank(),
           modifier = Modifier.fillMaxWidth(),
           label = {
             Text(

@@ -1,13 +1,17 @@
 package app.cloudvault.android.app.viewmodel
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import app.cloudvault.android.domain.SourceUseCase
-import androidx.lifecycle.viewmodel.InitViewModelFactory
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@HiltViewModel
 class HomeViewModel @Inject constructor(
   private val sourceUseCase: SourceUseCase,
-) : androidx.lifecycle.ViewModel() {
+) : ViewModel() {
 
   fun onCreateSource(title: String, description: String?) {
     viewModelScope.launch {
@@ -23,8 +27,9 @@ class HomeViewModel @Inject constructor(
 
   class Factory @Inject constructor(
     private val useCase: SourceUseCase,
-  ) : InitViewModelFactory {
-    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+  ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
       return HomeViewModel(useCase) as T
     }
   }

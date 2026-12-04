@@ -2,150 +2,102 @@ name: Android CI
 
 on:
   push:
-    branches: [ arena/** ]
+    branches: [ main, arena/** ]
   pull_request:
     branches: [ main, arena/** ]
   workflow_dispatch:
 
-env:
-  GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m"
-
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    container:
-      image: ubuntu:22.04
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Install JDK 17 and build tools
-        run: |
-          apt-get update -qq && apt-get install -y -qq \
-            openjdk-17-jdk wget curl unzip git tar >/dev/null 2>&1
-          java -version 2>&1
-
-      - name: Download Android SDK command line tools
-        run: |
-          mkdir -p $HOME/android-sdk/cmdline-tools
-          cd $HOME/android-sdk/cmdline-tools
-          wget -q --timeout=120 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -O cmdline-tools.zip \
-            && unzip -q cmdline-tools.zip -d . \
-            && mv cmdline-tools latest \
-            && echo "Android SDK command line tools downloaded successfully"
-
-      - name: Install Android SDK packages
-        run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME \
-            "platform-tools" \
-            "ndk;23.2.8568313" \
-            "cmake;3.22.1" \
-            "build-tools;34.0.0" \
-            "platforms;android-34"
-
-      - name: Create local.properties
-        run: |
-          echo "sdk.dir=$HOME/android-sdk" > local.properties
-          echo "ndk.dir=$HOME/android-sdk/ndk/23.2.8568313" >> local.properties
-
-      - name: Debug environment
-        run: |
-          echo "=== Java version ==="
-          java -version 2>&1
-          echo "=== Gradle version ==="
-          ./gradlew --version 2>&1 || true
-          echo "=== ANDROID_HOME ==="
-          echo "$ANDROID_HOME"
-          echo "=== local.properties ==="
-          cat local.properties 2>&1 || true
-
-      - name: Compile debug Kotlin
-        run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew compileDebugKotlin --no-daemon --stacktrace > /tmp/compile-output.txt 2>&1 || true
-          echo "=== Compile exit code: $? ==="
-          cat /tmp/compile-output.txt
-
-      - name: Upload compile output
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
-          name: compile-output
-          path: /tmp/compile-output.txt
-          retention-days: 7
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Ensure Android SDK packages
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK_ROOT=$SDK_ROOT"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "build-tools;36.0.0" \
+            "platforms;android-36"
+
+      - name: Compile debug Kotlin and androidTest sources
+        run: |
+          set +e
+          ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace > /tmp/compile.log 2>&1
+          EXIT_CODE=$?
+          cat /tmp/compile.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            grep -E '(^e: |^> |FAILURE:|What went wrong|Exception:|Error:)' /tmp/compile.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line:0:240}"
+            done
+            exit $EXIT_CODE
+          fi
 
       - name: Run unit tests
         run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew testDebugUnitTest --no-daemon --stacktrace --info 2>&1 || true
-          echo "=== Test exit code: $? ==="
-
-      - name: Upload test output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-output
-          path: /tmp/test-output.txt
-          retention-days: 7
-
-      - name: Run lint
-        run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint-output.txt || true
-
-      - name: Upload lint output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lint-output
-          path: /tmp/lint-output.txt
-          retention-days: 7
-
-      - name: Assemble debug APK
-        run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           set +e
-          ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
-          GRADLE_EXIT=$?
-          echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          # Capture lines 3-20 of output as annotations (where Gradle error usually is)
-          awk 'NR>=3 && NR<=20 {print "::error::" substr($0,1,200)}' /tmp/assemble-debug-output.txt 2>/dev/null || true
-          cat /tmp/assemble-debug-output.txt
-          exit $GRADLE_EXIT
+          ./gradlew testDebugUnitTest --stacktrace > /tmp/test.log 2>&1
+          EXIT_CODE=$?
+          cat /tmp/test.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            grep -E '(FAILED|FAILURE:|What went wrong|^> |Exception:|AssertionError)' /tmp/test.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line:0:240}"
+            done
+            exit $EXIT_CODE
+          fi
 
-      - name: Upload assemble debug output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: assemble-debug-output
-          path: /tmp/assemble-debug-output.txt
-          retention-days: 7
-
-      - name: Assemble release APK
+      - name: Run Android Lint
         run: |
-          export ANDROID_HOME=$HOME/android-sdk
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1
+          set +e
+          ./gradlew lintDebug --stacktrace > /tmp/lint.log 2>&1
+          EXIT_CODE=$?
+          cat /tmp/lint.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            grep -E '(Error:|FAILURE:|What went wrong|^> )' /tmp/lint.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line:0:240}"
+            done
+            exit $EXIT_CODE
+          fi
 
-      - name: Upload debug APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Assemble debug and release APKs
+        run: |
+          set +e
+          ./gradlew assembleDebug assembleRelease --stacktrace > /tmp/assemble.log 2>&1
+          EXIT_CODE=$?
+          cat /tmp/assemble.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            grep -E '(^e: |^> |FAILURE:|What went wrong|Missing classes|Error:)' /tmp/assemble.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line:0:240}"
+            done
+            exit $EXIT_CODE
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
         with:
           name: cloudvault-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           retention-days: 7
 
-      - name: Upload release APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
         with:
           name: cloudvault-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
           retention-days: 7

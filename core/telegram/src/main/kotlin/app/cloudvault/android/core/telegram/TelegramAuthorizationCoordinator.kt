@@ -1,5 +1,6 @@
 package app.cloudvault.android.core.telegram
 
+import android.os.Build
 import app.cloudvault.android.core.common.Clock
 import app.cloudvault.android.core.model.ApiCredentials
 import app.cloudvault.android.core.model.AuthorizationState
@@ -8,10 +9,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableContinuation
+import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
 
 /**
  * Drives the TDLib authorization state machine.
@@ -31,11 +33,11 @@ class TelegramAuthorizationCoordinator private constructor(
   private val mappers: TdApiMappers,
 ) {
 
-  private val _state = MutableStateFlow(AuthorizationState.MissingApiCredentials)
+  private val _state = MutableStateFlow<AuthorizationState>(AuthorizationState.MissingApiCredentials)
   val state: StateFlow<AuthorizationState> = _state.asStateFlow()
 
   /** The one TDLib client for this workspace. Null until [initialize] is called. */
-  private var client: TdApi.Client? = null
+  private var client: Client? = null
 
   /** Credentials awaiting submission to TDLib (set by the UI before initialize). */
   private var pendingCredentials: ApiCredentials? = null
@@ -43,15 +45,16 @@ class TelegramAuthorizationCoordinator private constructor(
   /** Guards against concurrent initialize/close cycles. */
   private val initialized = AtomicBoolean(false)
 
-  private constructor(clock: Clock, mappers: TdApiMappers, scope: CoroutineScope) : this(clock, mappers) {
-    // reserved for future DI wiring
+  @Suppress("unused")
+  private constructor(clock: Clock, mappers: TdApiMappers, scope: CoroutineScope) : this(clock, mappers)
+
+  companion object {
+    fun create(clock: Clock, mappers: TdApiMappers): TelegramAuthorizationCoordinator =
+      TelegramAuthorizationCoordinator(clock, mappers)
   }
 
-  factory fun create(clock: Clock, mappers: TdApiMappers): TelegramAuthorizationCoordinator =
-    TelegramAuthorizationCoordinator(clock, mappers)
-
   /** Current TDLib client, or null if not initialized. */
-  fun client(): TdApi.Client? = client
+  fun client(): Client? = client
 
   /** Supply API credentials before initialization. */
   fun setCredentials(credentials: ApiCredentials) {
@@ -65,15 +68,14 @@ class TelegramAuthorizationCoordinator private constructor(
    */
   suspend fun initialize() {
     if (initialized.getAndSet(true)) {
-      // Already initialized; return current state without creating another client.
       return
     }
     _state.value = AuthorizationState.Initializing
 
-    client = TdApi.Client.create(
-      updateHandler = ::handleTdLibObject,
-      updateExceptionHandler = null,
-      defaultExceptionHandler = null,
+    client = Client.create(
+      Client.ResultHandler { obj -> handleTdLibObject(obj) },
+      null,
+      null,
     )
 
     // Ask TDLib for the current authorization state so we know where we are.
@@ -83,7 +85,6 @@ class TelegramAuthorizationCoordinator private constructor(
   /**
    * Submit TDLib parameters. Valid only when TDLib has emitted
    * authorizationStateWaitTdlibParameters (observed via [state]).
-   * The caller (ViewModel/coordinator) must gate this on the state flow.
    */
   suspend fun submitTdLibParameters(
     credentials: ApiCredentials,
@@ -102,12 +103,12 @@ class TelegramAuthorizationCoordinator private constructor(
       useFileDatabase = true
       useChatInfoDatabase = true
       useMessageDatabase = true
-      useSecretChats = false // secret chats not implemented in v1
+      useSecretChats = false
       apiId = credentials.apiId.toInt()
       apiHash = credentials.apiHash
       systemLanguageCode = "en"
       deviceModel = "CloudVault"
-      systemVersion = android.os.Build.VERSION.RELEASE
+      systemVersion = Build.VERSION.RELEASE ?: "Android"
       applicationVersion = "1.0.0"
     }
     sendRequest(params)
@@ -120,14 +121,12 @@ class TelegramAuthorizationCoordinator private constructor(
     isCurrentPhoneNumber: Boolean = false,
     allowAppLinks: Boolean = false,
   ) {
-    sendRequest(
-      TdApi.SetAuthenticationPhoneNumber().apply {
-        this.phoneNumber = phoneNumber
-        this.allowFlashCalls = allowFlashCalls
-        this.isCurrentPhoneNumber = isCurrentPhoneNumber
-        this.allowAppLinks = allowAppLinks
-      }
-    )
+    val settings = TdApi.PhoneNumberAuthenticationSettings().apply {
+      this.allowFlashCall = allowFlashCalls
+      this.isCurrentPhoneNumber = isCurrentPhoneNumber
+      this.allowSmsRetrieverApi = allowAppLinks
+    }
+    sendRequest(TdApi.SetAuthenticationPhoneNumber(phoneNumber, settings))
   }
 
   /** Submit the login code. Never auto-resubmitted — caller decides when to invoke. */
@@ -142,20 +141,19 @@ class TelegramAuthorizationCoordinator private constructor(
 
   /** Complete registration (first/last name). */
   suspend fun registerUser(firstName: String, lastName: String) {
-    sendRequest(TdApi.RegisterUser().apply {
-      this.firstName = firstName
-      this.lastName = lastName
-    })
+    sendRequest(TdApi.RegisterUser(firstName, lastName, false))
   }
 
   /** Set login email address (optional recovery path). */
   suspend fun setLoginEmailAddress(emailAddress: String) {
-    sendRequest(TdApi.SetLoginEmailAddress(emailAddress))
+    sendRequest(TdApi.SetAuthenticationEmailAddress(emailAddress))
   }
 
   /** Submit email confirmation code. */
   suspend fun checkLoginEmailAddressCode(code: String) {
-    sendRequest(TdApi.CheckLoginEmailAddressCode(code))
+    sendRequest(
+      TdApi.CheckAuthenticationEmailCode(TdApi.EmailAddressAuthenticationCode(code)),
+    )
   }
 
   /**
@@ -195,16 +193,10 @@ class TelegramAuthorizationCoordinator private constructor(
 
   /** Fetch the logged-in user identity (called on transition to Ready). */
   suspend fun fetchMe(): TelegramUser? {
-    val user = sendRequestAndAwait(TdApi.GetMe())
-    return if (user is TdApi.User) {
-      TelegramUser(
-        id = user.id,
-        firstName = user.firstName,
-        lastName = user.lastName,
-        phoneNumber = user.phoneNumber,
-        username = user.username,
-        languageCode = user.languageCode,
-      )
+    val activeClient = client ?: return null
+    val result = sendRequestAndAwait(activeClient, TdApi.GetMe())
+    return if (result is TdApi.User) {
+      mappers.toTelegramUser(result)
     } else {
       null
     }
@@ -215,37 +207,42 @@ class TelegramAuthorizationCoordinator private constructor(
   // -----------------------------------------------------------------------
 
   private fun sendRequest(request: TdApi.Function<*>) {
-    client?.send(request, { result -> handleTdLibObject(result) }, { exception ->
-      // Never log the exception text if it may contain secrets.
-      _state.value = AuthorizationState.RecoverableError("TDLib request failed")
-    })
+    client?.send(
+      request,
+      Client.ResultHandler { result -> handleTdLibObject(result) },
+      Client.ExceptionHandler {
+        _state.value = AuthorizationState.RecoverableError("TDLib request failed")
+      },
+    )
   }
 
-  /**
-   * Send a request and await the result (for synchronous bootstraps like GetMe).
-   * Used only during initialization, not during composition.
-   */
-  private suspend fun sendRequestAndAwait(request: TdApi.Function<*>): TdApi.Object {
-    // This gateway does not expose synchronous blocking; defer to the async
-    // update flow. GetMe is handled via the update router in the data layer.
-    throw IllegalStateException("Use the async update flow for GetMe; synchronous execute is not exposed here.")
-  }
+  private suspend fun sendRequestAndAwait(activeClient: Client, request: TdApi.Function<*>): TdApi.Object =
+    suspendCancellableContinuation { continuation ->
+      activeClient.send(
+        request,
+        Client.ResultHandler { result ->
+          if (continuation.isActive) continuation.resume(result)
+        },
+        Client.ExceptionHandler {
+          if (continuation.isActive) {
+            continuation.resume(TdApi.Error(500, "TDLib request failed"))
+          }
+        },
+      )
+    }
 
   private fun handleTdLibObject(result: TdApi.Object) {
     when (result) {
       is TdApi.Error -> {
         _state.value = AuthorizationState.RecoverableError(
-          "TDLib error ${result.code}"
+          "TDLib error ${result.code}",
         )
       }
       is TdApi.UpdateAuthorizationState -> {
         _state.value = mappers.toAuthorizationState(result.authorizationState)
-        if (result.authorizationState is TdApi.AuthorizationStateReady) {
-          // The real user identity is fetched by the data layer via GetMe.
-        }
       }
       else -> {
-        // Non-authorization updates are routed by TdLibUpdateRouter in :data.
+        // Non-authorization updates are routed by TdLibClientGateway in :data.
       }
     }
   }

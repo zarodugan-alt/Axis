@@ -11,7 +11,7 @@ sealed class NavDestination {
   object CredentialSetup : NavDestination()
   object Authorization : NavDestination()
   object Home : NavDestination()
-  data class SourceDetail(val sourceId: String) : NavDestination()
+  data class SourceDetail(val sourceId: String = "") : NavDestination()
   object Sources : NavDestination()
   object Library : NavDestination()
   data class ItemDetail(val itemId: String) : NavDestination()

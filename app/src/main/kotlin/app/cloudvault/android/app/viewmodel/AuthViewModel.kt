@@ -1,18 +1,29 @@
 package app.cloudvault.android.app.viewmodel
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import app.cloudvault.android.core.model.ApiCredentials
 import app.cloudvault.android.core.model.AuthorizationState
 import app.cloudvault.android.domain.AuthorizationUseCase
-import androidx.lifecycle.viewmodel.InitViewModelFactory
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@HiltViewModel
 class AuthViewModel @Inject constructor(
   private val authorizationUseCase: AuthorizationUseCase,
-) : androidx.lifecycle.ViewModel() {
+) : ViewModel() {
 
-  val authorizationState: StateFlow<AuthorizationState> = authorizationUseCase.authorizationState
+  val authorizationState: StateFlow<AuthorizationState> =
+    authorizationUseCase.authorizationState.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(5_000),
+      initialValue = AuthorizationState.MissingApiCredentials,
+    )
 
   fun onCredentialsEntered(apiId: String, apiHash: String) {
     viewModelScope.launch {
@@ -28,7 +39,7 @@ class AuthViewModel @Inject constructor(
   fun onSubmitTdLibParameters(apiId: String, apiHash: String) {
     viewModelScope.launch {
       authorizationUseCase.submitTdLibParameters(
-        ApiCredentials(apiId.toLongOrNull() ?: 0L, apiHash)
+        ApiCredentials(apiId.toLongOrNull() ?: 0L, apiHash),
       )
     }
   }
@@ -51,8 +62,9 @@ class AuthViewModel @Inject constructor(
 
   class Factory @Inject constructor(
     private val useCase: AuthorizationUseCase,
-  ) : InitViewModelFactory {
-    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+  ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
       return AuthViewModel(useCase) as T
     }
   }

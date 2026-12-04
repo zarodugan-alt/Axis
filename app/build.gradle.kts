@@ -1,17 +1,24 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
   alias(libs.plugins.androidApplication)
+  alias(libs.plugins.kotlinComposeCompiler)
   alias(libs.plugins.kotlinSerialization)
+  alias(libs.plugins.kotlinKsp)
+  alias(libs.plugins.hilt)
 }
 
 android {
   namespace = "app.cloudvault.android"
-  compileSdk = 34
+  compileSdk = 36
 
   defaultConfig {
     applicationId = "app.cloudvault.android"
     minSdk = 24
+    targetSdk = 35
     versionCode = 1
     versionName = "1.0.0"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables {
       useSupportLibrary = true
     }
@@ -20,9 +27,10 @@ android {
   buildTypes {
     release {
       isMinifyEnabled = true
+      signingConfig = signingConfigs.getByName("debug")
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
-        file("proguard-rules.pro")
+        file("proguard-rules.pro"),
       )
     }
     debug {
@@ -31,8 +39,8 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
 
   buildFeatures {
@@ -40,22 +48,31 @@ android {
     buildConfig = true
   }
 
-  composeOptions {
-  }
-
   packaging {
     resources {
-      excludes += "/META-INF/{AL2.0,LGPL2.1,LGPL3.0,LGPL3.0,libc,yaml}.txt"
+      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+      excludes += "/META-INF/*.txt"
     }
-    libs {
-      excludes += "/META-INF/{AL2.0,LGPL2.1,LGPL3.0,LGPL3.0,libc,yaml}.txt"
-    }
+  }
+
+  testOptions {
+    unitTests.isIncludeAndroidResources = true
   }
 }
 
+kotlin {
+  compilerOptions {
+    jvmTarget.set(JvmTarget.JVM_17)
+  }
+}
 
 dependencies {
+  implementation(project(":domain"))
   implementation(project(":data"))
+  implementation(project(":core:model"))
+  implementation(project(":core:common"))
+  implementation(project(":core:designsystem"))
+  implementation(project(":core:database"))
   implementation(project(":core:settings"))
   implementation(project(":core:telegram"))
   implementation(project(":tdlib-bindings"))
@@ -64,24 +81,28 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.serialization.json)
 
+  implementation(libs.androidx.appcompat)
+  implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.core.splashscreen)
-  implementation(libs.androidx.compose.bom)
+  implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.foundation.layout)
   implementation(libs.androidx.compose.runtime)
   implementation(libs.androidx.compose.ui)
-  implementation(libs.androidx.compose.ui.tooling)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.ui.util)
+  debugImplementation(libs.androidx.compose.ui.tooling)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
+
   implementation(libs.androidx.lifecycle.runtimeCompose)
+  implementation(libs.androidx.lifecycle.viewModel)
   implementation(libs.androidx.lifecycle.viewModelCompose)
   implementation(libs.androidx.navigation.compose)
-  implementation(libs.androidx.navigation3.runtime)
-  implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.savedstate.compose)
-  implementation("androidx.window:window-manager:1.3.0")
+  implementation(libs.androidx.window)
 
   implementation(libs.coil.kt)
   implementation(libs.coil.kt.compose)
@@ -94,13 +115,27 @@ dependencies {
   // Biometric app lock
   implementation(libs.androidx.biometric)
 
-  // Test fixtures (debug only)
-  debugImplementation(libs.androidx.test.core)
-  debugImplementation(libs.androidx.test.runner)
-  debugImplementation(libs.androidx.test.rules)
-  debugImplementation(libs.androidx.test.ext)
-  debugImplementation(libs.androidx.lifecycle.runtimeTesting)
-  debugImplementation(libs.turbine)
-  debugImplementation(libs.robolectric)
-  debugImplementation(libs.truth)
+  // Hilt DI
+  implementation(libs.hilt.android)
+  ksp(libs.hilt.compiler)
+  ksp(libs.kotlin.metadata)
+
+  // Unit tests
+  testImplementation(libs.junit)
+  testImplementation(libs.kotlin.test)
+  testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.androidx.test.core)
+  testImplementation(libs.androidx.lifecycle.runtimeTesting)
+  testImplementation(libs.turbine)
+  testImplementation(libs.robolectric)
+  testImplementation(libs.truth)
+
+  // Instrumented tests
+  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(libs.junit)
+  androidTestImplementation(libs.androidx.test.core)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.androidx.test.rules)
+  androidTestImplementation(libs.androidx.test.ext)
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }

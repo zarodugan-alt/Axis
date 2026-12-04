@@ -1,21 +1,24 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
   alias(libs.plugins.androidLibrary)
 }
 
 android {
   namespace = "org.drinkless.tdlib"
-  compileSdk = 34
+  compileSdk = 36
 
   defaultConfig {
     minSdk = 24
+    consumerProguardFiles("proguard-rules.pro")
   }
 
   buildTypes {
     release {
-      isMinifyEnabled = true
+      isMinifyEnabled = false
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
-        file("proguard-rules.pro")
+        file("proguard-rules.pro"),
       )
     }
     debug {
@@ -24,11 +27,16 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
 }
 
+kotlin {
+  compilerOptions {
+    jvmTarget.set(JvmTarget.JVM_17)
+  }
+}
 
 dependencies {
   api(libs.androidx.annotation)

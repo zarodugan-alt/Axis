@@ -1,31 +1,62 @@
 package app.cloudvault.android.app.ui.screen
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.*
+import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
+import app.cloudvault.android.core.designsystem.component.NeonCard
+import app.cloudvault.android.core.designsystem.component.NeonIconButton
+import app.cloudvault.android.core.designsystem.component.NeonSection
 import app.cloudvault.android.core.designsystem.theme.ColorPalette
-import app.cloudvault.android.core.designsystem.theme.CloudVaultTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SecurityScreen(
   onNavigateTo: (NavDestination) -> Unit,
 ) {
-  val biometricEnabled by remember { mutableStateOf(false) }
+  var biometricEnabled by remember { mutableStateOf(false) }
   val lockTimeout by remember { mutableStateOf("Immediate") }
 
   Column(
-    modifier = Modifier.fillMaxSize().padding(16.dp),
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     TopAppBar(
       title = { Text("App Lock") },
-      colors = TopAppBarDefaults.smallTopAppBarColors(
+      colors = TopAppBarDefaults.topAppBarColors(
         containerColor = ColorPalette.Charcoal,
       ),
       navigationIcon = {
@@ -58,9 +89,10 @@ fun SecurityScreen(
             checked = biometricEnabled,
             onCheckedChange = { biometricEnabled = it },
             colors = SwitchDefaults.colors(
-              checkedColor = ColorPalette.NeonCyan,
-              uncheckedColor = ColorPalette.TextMuted,
-              thumbColor = Color.White,
+              checkedThumbColor = Color.Black,
+              checkedTrackColor = ColorPalette.NeonCyan,
+              uncheckedThumbColor = Color.White,
+              uncheckedTrackColor = ColorPalette.TextMuted,
             ),
           )
         }
@@ -73,7 +105,7 @@ fun SecurityScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
     NeonSection(
       title = "Auto-Lock Timeout",
@@ -96,7 +128,7 @@ fun SecurityScreen(
             text = lockTimeout,
             style = MaterialTheme.typography.bodyMedium,
             color = ColorPalette.NeonCyan,
-            fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+            fontWeight = FontWeight.Bold,
           )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -108,7 +140,7 @@ fun SecurityScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
     NeonSection(
       title = "Security Status",
@@ -149,6 +181,7 @@ fun SecurityScreen(
   }
 }
 
+@Composable
 private fun securityRow(title: String, detail: String, ok: Boolean) {
   Row(
     modifier = Modifier.fillMaxWidth(),
@@ -157,7 +190,10 @@ private fun securityRow(title: String, detail: String, ok: Boolean) {
     Box(
       modifier = Modifier
         .size(8.dp)
-        .background(if (ok) ColorPalette.NeonCyan else ColorPalette.NeonRed, shape = RoundedCornerShape(4.dp)),
+        .background(
+          if (ok) ColorPalette.NeonCyan else ColorPalette.NeonRed,
+          shape = RoundedCornerShape(4.dp),
+        ),
     )
     Spacer(modifier = Modifier.width(8.dp))
     Column {
@@ -165,7 +201,7 @@ private fun securityRow(title: String, detail: String, ok: Boolean) {
         text = title,
         style = MaterialTheme.typography.bodySmall,
         color = ColorPalette.TextPrimary,
-        fontWeight = androidx.compose.ui.text.FontWeight.Medium,
+        fontWeight = FontWeight.Medium,
       )
       Text(
         text = detail,

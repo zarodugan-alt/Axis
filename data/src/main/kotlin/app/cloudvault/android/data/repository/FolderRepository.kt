@@ -3,10 +3,12 @@ package app.cloudvault.android.data.repository
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.database.dao.FolderDao
 import app.cloudvault.android.core.database.dao.FolderItemDao
+import app.cloudvault.android.core.database.entity.FolderEntity
 import app.cloudvault.android.core.model.Folder
 import app.cloudvault.android.domain.FolderUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import java.util.UUID
 
 /**
  * Repository for CloudVault folders (metadata only). Folder operations never
@@ -14,12 +16,12 @@ import kotlinx.coroutines.flow.flow
  */
 class FolderRepository(
   private val folderDao: FolderDao,
-  private val folderItemDao: FolderItemDao,
-  private val db: AppDatabase,
+  @Suppress("unused") private val folderItemDao: FolderItemDao,
+  @Suppress("unused") private val db: AppDatabase,
 ) : FolderUseCase {
 
   override fun folders(): Flow<List<Folder>> = flow {
-    emit(folderDao.findRootFolders("workspace-1"))
+    emit(folderDao.findRootFolders("workspace-1").map(::toDomain))
   }
 
   override suspend fun createFolder(
@@ -28,9 +30,9 @@ class FolderRepository(
     color: String?,
     icon: String?,
   ): Folder {
-    // cycle prevention + sibling uniqueness validated here transactionally
+    val now = System.currentTimeMillis()
     val folder = Folder(
-      id = java.util.UUID.randomUUID().toString(),
+      id = UUID.randomUUID().toString(),
       workspaceId = "workspace-1",
       parentId = parentId,
       name = name,
@@ -40,41 +42,77 @@ class FolderRepository(
       sortOrder = 0,
       isSystem = false,
       defaultUploadSourceId = null,
-      createdAt = System.currentTimeMillis(),
-      updatedAt = System.currentTimeMillis(),
+      createdAt = now,
+      updatedAt = now,
     )
-    folderDao.insert(app.cloudvault.android.core.database.entity.FolderEntity(
-      localFolderId = folder.id,
-      workspaceId = folder.workspaceId,
-      parentFolderId = folder.parentId,
-      name = folder.name,
-      normalizedName = folder.normalizedName,
-      color = folder.color,
-      icon = folder.icon,
-      sortOrder = folder.sortOrder,
-      isSystem = folder.isSystem,
-      defaultUploadSourceId = folder.defaultUploadSourceId,
-      createdAt = folder.createdAt,
-      updatedAt = folder.updatedAt,
-    ))
+    folderDao.insert(
+      FolderEntity(
+        localFolderId = folder.id,
+        workspaceId = folder.workspaceId,
+        parentFolderId = folder.parentId,
+        name = folder.name,
+        normalizedName = folder.normalizedName,
+        color = folder.color,
+        icon = folder.icon,
+        sortOrder = folder.sortOrder,
+        isSystem = folder.isSystem,
+        defaultUploadSourceId = folder.defaultUploadSourceId,
+        createdAt = folder.createdAt,
+        updatedAt = folder.updatedAt,
+      ),
+    )
     return folder
   }
 
   override suspend fun renameFolder(folderId: String, newName: String) {
-    // validate sibling uniqueness transactionally, then update
+    val existing = folderDao.findById(folderId) ?: return
+    folderDao.insert(
+      existing.copy(
+        name = newName,
+        normalizedName = newName.lowercase(),
+        updatedAt = System.currentTimeMillis(),
+      ),
+    )
   }
 
   override suspend fun moveFolder(folderId: String, newParentId: String?) {
-    // validate no cycles transactionally, then update
+    val existing = folderDao.findById(folderId) ?: return
+    folderDao.insert(
+      existing.copy(
+        parentFolderId = newParentId,
+        updatedAt = System.currentTimeMillis(),
+      ),
+    )
   }
 
   override suspend fun deleteFolder(folderId: String) {
-    // delete folder only; items remain, messages untouched
     folderDao.deleteFolder(folderId)
   }
 
   override suspend fun breadcrumbs(folderId: String): List<Folder> {
-    // walk ancestors
-    return emptyList()
+    val path = ArrayDeque<Folder>()
+    var currentId: String? = folderId
+    val visited = mutableSetOf<String>()
+    while (currentId != null && visited.add(currentId)) {
+      val entity = folderDao.findById(currentId) ?: break
+      path.addFirst(toDomain(entity))
+      currentId = entity.parentFolderId
+    }
+    return path.toList()
   }
+
+  private fun toDomain(entity: FolderEntity): Folder = Folder(
+    id = entity.localFolderId,
+    workspaceId = entity.workspaceId,
+    parentId = entity.parentFolderId,
+    name = entity.name,
+    normalizedName = entity.normalizedName,
+    color = entity.color,
+    icon = entity.icon,
+    sortOrder = entity.sortOrder,
+    isSystem = entity.isSystem,
+    defaultUploadSourceId = entity.defaultUploadSourceId,
+    createdAt = entity.createdAt,
+    updatedAt = entity.updatedAt,
+  )
 }

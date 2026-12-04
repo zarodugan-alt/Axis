@@ -1,28 +1,50 @@
 package app.cloudvault.android.app.ui.screen
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.*
+import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
+import app.cloudvault.android.core.designsystem.component.NeonButton
+import app.cloudvault.android.core.designsystem.component.NeonCard
+import app.cloudvault.android.core.designsystem.component.NeonIconButton
+import app.cloudvault.android.core.designsystem.component.NeonSection
 import app.cloudvault.android.core.designsystem.theme.ColorPalette
-import app.cloudvault.android.core.designsystem.theme.CloudVaultTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupScreen(
   onNavigateTo: (NavDestination) -> Unit,
 ) {
   Column(
-    modifier = Modifier.fillMaxSize().padding(16.dp),
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     TopAppBar(
       title = { Text("Export / Restore") },
-      colors = TopAppBarDefaults.smallTopAppBarColors(
+      colors = TopAppBarDefaults.topAppBarColors(
         containerColor = ColorPalette.Charcoal,
       ),
       navigationIcon = {
@@ -45,7 +67,7 @@ fun BackupScreen(
           text = "Export Index",
           style = MaterialTheme.typography.titleMedium,
           color = ColorPalette.TextPrimary,
-          fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+          fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -85,7 +107,7 @@ fun BackupScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
     NeonCard(modifier = Modifier.fillMaxWidth()) {
       Column(modifier = Modifier.padding(20.dp)) {
@@ -93,7 +115,7 @@ fun BackupScreen(
           text = "Restore Index",
           style = MaterialTheme.typography.titleMedium,
           color = ColorPalette.TextPrimary,
-          fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+          fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -139,7 +161,7 @@ fun BackupScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
     NeonSection(
       title = "What Is / Isn't Exported",
@@ -165,6 +187,7 @@ fun BackupScreen(
   }
 }
 
+@Composable
 private fun exportRow(status: String, item: String, color: Color) {
   Row(
     modifier = Modifier.fillMaxWidth(),
@@ -174,7 +197,7 @@ private fun exportRow(status: String, item: String, color: Color) {
       text = status,
       style = MaterialTheme.typography.bodySmall,
       color = color,
-      fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+      fontWeight = FontWeight.Bold,
       modifier = Modifier.width(70.dp),
     )
     Text(

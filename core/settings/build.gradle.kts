@@ -1,30 +1,28 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
   alias(libs.plugins.androidLibrary)
 }
 
 android {
   namespace = "app.cloudvault.android.core.settings"
-  compileSdk = 34
+  compileSdk = 36
 
   defaultConfig {
     minSdk = 24
   }
 
-  buildTypes {
-    release {
-      isMinifyEnabled = false
-    }
-    debug {
-      isMinifyEnabled = false
-    }
-  }
-
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
 }
 
+kotlin {
+  compilerOptions {
+    jvmTarget.set(JvmTarget.JVM_17)
+  }
+}
 
 dependencies {
   api(project(":core:common"))
@@ -32,4 +30,5 @@ dependencies {
   api(libs.kotlinx.coroutines.core)
   api(libs.androidx.datastore)
   api(libs.androidx.datastore.core)
+  api(libs.androidx.datastore.preferences)
 }

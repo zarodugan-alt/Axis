@@ -3,19 +3,47 @@ package app.cloudvault.android.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.LinearGradient
-import androidx.compose.ui.graphics.drawscope.RadialGradient
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.cloudvault.android.core.designsystem.theme.ColorPalette
 
@@ -23,18 +51,22 @@ import app.cloudvault.android.core.designsystem.theme.ColorPalette
 @Composable
 fun NeonCard(
   modifier: Modifier = Modifier,
-  elevation: Float = 2.dp,
-  content: @Composable () -> Unit,
+  elevation: Dp = 2.dp,
+  onClick: (() -> Unit)? = null,
+  content: @Composable ColumnScope.() -> Unit,
 ) {
+  val cardModifier = modifier
+    .clipToBounds()
+    .background(
+      ColorPalette.Surface,
+      shape = RoundedCornerShape(12.dp),
+    )
+    .border(1.dp, ColorPalette.GridLine, RoundedCornerShape(12.dp))
+    .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base }
+
   Card(
-    modifier = modifier
-      .clipToBounds()
-      .background(
-        ColorPalette.Surface,
-        shape = RoundedCornerShape(12.dp)
-      )
-      .border(1.dp, ColorPalette.GridLine, RoundedCornerShape(12.dp)),
-    elevation = elevation,
+    modifier = cardModifier,
+    elevation = CardDefaults.cardElevation(defaultElevation = elevation),
     shape = RoundedCornerShape(12.dp),
     colors = CardDefaults.cardColors(
       containerColor = ColorPalette.Surface,
@@ -53,7 +85,7 @@ fun NeonSurface(
     modifier = modifier
       .background(
         ColorPalette.Charcoal,
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
       )
       .border(1.dp, ColorPalette.GridLine, RoundedCornerShape(12.dp)),
     shape = RoundedCornerShape(12.dp),
@@ -84,11 +116,11 @@ fun NeonButton(
       .border(
         if (enabled) 1.5.dp else 0.dp,
         accent,
-        RoundedCornerShape(8.dp)
+        RoundedCornerShape(8.dp),
       ),
     colors = colors,
     shape = RoundedCornerShape(8.dp),
-    content = content = { label() },
+    content = { label() },
   )
 }
 
@@ -125,31 +157,38 @@ fun NeonTextField(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   singleLine: Boolean = true,
-  keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
-    androidx.compose.foundation.text.KeyboardOptions(),
-  visualTransformation: androidx.compose.foundation.text.VisualTransformation? = null,
+  keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+  visualTransformation: VisualTransformation? = null,
+  leadingIcon: (@Composable () -> Unit)? = null,
+  trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-  val textFieldColors = TextFieldDefaults.textFieldColors(
-    focusedIndicatorColor = ColorPalette.NeonCyan,
-    unfocusedIndicatorColor = ColorPalette.TextMuted,
+  val textFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = ColorPalette.NeonCyan,
+    unfocusedBorderColor = ColorPalette.TextMuted,
     focusedLabelColor = ColorPalette.NeonCyan,
     unfocusedLabelColor = ColorPalette.TextSecondary,
-    textColor = ColorPalette.TextPrimary,
-    placeholderColor = ColorPalette.TextMuted,
+    focusedTextColor = ColorPalette.TextPrimary,
+    unfocusedTextColor = ColorPalette.TextPrimary,
+    focusedPlaceholderColor = ColorPalette.TextMuted,
+    unfocusedPlaceholderColor = ColorPalette.TextMuted,
     cursorColor = ColorPalette.NeonCyan,
+    focusedContainerColor = ColorPalette.Surface,
+    unfocusedContainerColor = ColorPalette.Surface,
   )
   OutlinedTextField(
     value = value,
     onValueChange = onValueChange,
     label = { Text(label) },
-    placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) else null },
+    placeholder = if (placeholder.isNotEmpty()) ({ Text(placeholder) }) else null,
+    leadingIcon = leadingIcon,
+    trailingIcon = trailingIcon,
     modifier = modifier
       .border(1.dp, ColorPalette.GridLine, RoundedCornerShape(8.dp))
       .background(ColorPalette.Surface, shape = RoundedCornerShape(8.dp)),
     enabled = enabled,
     singleLine = singleLine,
     keyboardOptions = keyboardOptions,
-    visualTransformation = visualTransformation,
+    visualTransformation = visualTransformation ?: VisualTransformation.None,
     colors = textFieldColors,
     shape = RoundedCornerShape(8.dp),
   )
@@ -159,7 +198,7 @@ fun NeonTextField(
 @Composable
 fun NeonIconButton(
   onClick: () -> Unit,
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  icon: ImageVector,
   contentDescription: String,
   modifier: Modifier = Modifier,
   accent: Color = ColorPalette.NeonCyan,
@@ -206,7 +245,7 @@ fun NeonSection(
         text = title,
         style = MaterialTheme.typography.titleLarge,
         color = ColorPalette.TextPrimary,
-        fontWeight = androidx.compose.ui.text.FontWeight.Bold,
+        fontWeight = FontWeight.Bold,
       )
     }
     subtitle?.let {
@@ -235,10 +274,11 @@ fun NeonDivider(modifier: Modifier = Modifier) {
 /** Empty state with tech styling. */
 @Composable
 fun NeonEmptyState(
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  icon: ImageVector,
   title: String,
   subtitle: String,
   modifier: Modifier = Modifier,
+  action: (@Composable () -> Unit)? = null,
 ) {
   Column(
     modifier = modifier.fillMaxSize(),
@@ -249,15 +289,15 @@ fun NeonEmptyState(
       modifier = Modifier
         .size(80.dp)
         .background(
-          brush = androidx.compose.ui.graphics.Brush.radialGradient(
+          brush = Brush.radialGradient(
             colors = listOf(
               ColorPalette.NeonCyan.copy(alpha = 0.15f),
               ColorPalette.NeonCyan.copy(alpha = 0.0f),
             ),
-            center = Alignment.Center,
           ),
           shape = RoundedCornerShape(40.dp),
         ),
+      contentAlignment = Alignment.Center,
     ) {
       Icon(
         imageVector = icon,
@@ -277,8 +317,12 @@ fun NeonEmptyState(
       text = subtitle,
       style = MaterialTheme.typography.bodyMedium,
       color = ColorPalette.TextSecondary,
-      textAlign = androidx.compose.ui.text.TextAlign.Center,
+      textAlign = TextAlign.Center,
     )
+    if (action != null) {
+      Spacer(modifier = Modifier.height(20.dp))
+      action()
+    }
   }
 }
 
@@ -291,38 +335,38 @@ fun NeonChip(
   onClick: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
-  val colors = if (selected) {
-    ChipDefaults.colors(
-      containerColor = accent,
-      contentColor = Color.Black,
-    )
-  } else {
-    ChipDefaults.colors(
-      containerColor = Color.Transparent,
-      contentColor = accent,
-    )
-  }
-  Chip(
-    modifier = modifier
-      .border(
-        if (!selected) 1.dp else 0.dp,
-        accent,
-        RoundedCornerShape(16.dp),
-      ),
+  val colors = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = accent,
+    selectedLabelColor = Color.Black,
+    containerColor = Color.Transparent,
+    labelColor = accent,
+  )
+  FilterChip(
+    selected = selected,
+    onClick = { onClick?.invoke() },
+    label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+    modifier = modifier,
     colors = colors,
     shape = RoundedCornerShape(16.dp),
-    onClick = onClick,
-    label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+    border = FilterChipDefaults.filterChipBorder(
+      enabled = true,
+      selected = selected,
+      borderColor = accent,
+      selectedBorderColor = accent,
+      borderWidth = 1.dp,
+      selectedBorderWidth = 0.dp,
+    ),
   )
 }
 
 /** Progress bar — neon linear progress. */
 @Composable
 fun NeonProgress(
-  progress: Float, // 0 to 1
+  progress: Float,
   modifier: Modifier = Modifier,
   accent: Color = ColorPalette.NeonCyan,
 ) {
+  val clamped = progress.coerceIn(0f, 1f)
   Box(
     modifier = modifier
       .fillMaxWidth()
@@ -331,10 +375,10 @@ fun NeonProgress(
   ) {
     Box(
       modifier = Modifier
-        .width(if (progress > 1f) 1f else progress * Constraints.maxWidth)
-        .matchParentHeight()
+        .fillMaxWidth(clamped)
+        .fillMaxHeight()
         .background(
-          brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+          brush = Brush.horizontalGradient(
             colors = listOf(accent, accent.copy(alpha = 0.6f)),
           ),
           shape = RoundedCornerShape(2.dp),
@@ -354,13 +398,12 @@ fun NeonGlow(
     modifier = modifier
       .size(size)
       .background(
-        brush = androidx.compose.ui.graphics.Brush.radialGradient(
+        brush = Brush.radialGradient(
           colors = listOf(color, color.copy(alpha = 0.0f)),
-          center = Alignment.Center,
         ),
       ),
   )
 }
 
-/** Copy of Icons.Default for ArrowBack - local alias. */
-val ArrowBackIcon = Icons.Default.ArrowBack
+/** Copy of Icons.AutoMirrored.Filled.ArrowBack - local alias. */
+val ArrowBackIcon = Icons.AutoMirrored.Filled.ArrowBack

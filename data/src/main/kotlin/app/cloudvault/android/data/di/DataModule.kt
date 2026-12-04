@@ -10,13 +10,13 @@ import app.cloudvault.android.core.database.dao.StorageSourceDao
 import app.cloudvault.android.core.database.dao.TagDao
 import app.cloudvault.android.core.database.dao.TransferDao
 import app.cloudvault.android.core.database.dao.WorkspaceDao
+import app.cloudvault.android.core.telegram.TdApiMappers
 import app.cloudvault.android.data.backup.IndexBackupManager
 import app.cloudvault.android.data.gateway.TdLibClientGateway
 import app.cloudvault.android.data.repository.CloudItemRepository
 import app.cloudvault.android.data.repository.FolderRepository
 import app.cloudvault.android.data.repository.SourceRepository
 import app.cloudvault.android.data.repository.TelegramGatewayRepository
-import app.cloudvault.android.data.repository.TransferRepository
 import app.cloudvault.android.data.sync.SourceSyncEngine
 import app.cloudvault.android.data.transfer.TransferCoordinator
 import app.cloudvault.android.domain.AuthorizationUseCase
@@ -25,19 +25,25 @@ import app.cloudvault.android.domain.CloudItemUseCase
 import app.cloudvault.android.domain.FolderUseCase
 import app.cloudvault.android.domain.SourceUseCase
 import app.cloudvault.android.domain.TransferUseCase
-import app.cloudvault.android.core.telegram.TdApiMappers
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 @Module
-class DataModule {
+@InstallIn(SingletonComponent::class)
+object DataModule {
 
   private val syncScope = CoroutineScope(SupervisorJob())
   private val transferScope = CoroutineScope(SupervisorJob())
   private val backupScope = CoroutineScope(SupervisorJob())
+
+  @Provides
+  @Singleton
+  fun tdApiMappers(): TdApiMappers = TdApiMappers()
 
   @Provides
   @Singleton
@@ -47,7 +53,8 @@ class DataModule {
   @Singleton
   fun authorizationUseCase(
     gateway: TdLibClientGateway,
-  ): AuthorizationUseCase = TelegramGatewayRepository(gateway)
+    mappers: TdApiMappers,
+  ): AuthorizationUseCase = TelegramGatewayRepository(gateway, mappers)
 
   @Provides
   @Singleton
@@ -56,13 +63,14 @@ class DataModule {
     sourceDao: StorageSourceDao,
     cursorDao: SourceSyncCursorDao,
     itemDao: CloudItemDao,
+    mappers: TdApiMappers,
   ): SourceSyncEngine = SourceSyncEngine(
     scope = syncScope,
     db = db,
     sourceDao = sourceDao,
     cursorDao = cursorDao,
     itemDao = itemDao,
-    mappers = TdApiMappers,
+    mappers = mappers,
   )
 
   @Provides
@@ -132,32 +140,4 @@ class DataModule {
     transferDao = transferDao,
     cursorDao = cursorDao,
   )
-
-  @Provides
-  @Singleton
-  fun workspaceDao(db: AppDatabase): WorkspaceDao = db.workspaceDao()
-  @Provides
-  @Singleton
-  fun storageSourceDao(db: AppDatabase): StorageSourceDao = db.storageSourceDao()
-  @Provides
-  @Singleton
-  fun cloudItemDao(db: AppDatabase): CloudItemDao = db.cloudItemDao()
-  @Provides
-  @Singleton
-  fun folderDao(db: AppDatabase): FolderDao = db.folderDao()
-  @Provides
-  @Singleton
-  fun folderItemDao(db: AppDatabase): FolderItemDao = db.folderItemDao()
-  @Provides
-  @Singleton
-  fun tagDao(db: AppDatabase): TagDao = db.tagDao()
-  @Provides
-  @Singleton
-  fun itemTagDao(db: AppDatabase): ItemTagDao = db.itemTagDao()
-  @Provides
-  @Singleton
-  fun transferDao(db: AppDatabase): TransferDao = db.transferDao()
-  @Provides
-  @Singleton
-  fun sourceSyncCursorDao(db: AppDatabase): SourceSyncCursorDao = db.sourceSyncCursorDao()
 }

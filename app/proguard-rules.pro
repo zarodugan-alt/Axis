@@ -8,22 +8,25 @@
 -keep class app.cloudvault.android.core.database.entity.** { *; }
 -keep class app.cloudvault.android.core.database.dao.** { *; }
 
-# Keep TDLib bindings
+# Keep SQLCipher JNI classes
+-keep class net.zetetic.database.sqlcipher.** { *; }
+-keep class net.zetetic.database.** { *; }
+
+# Keep TDLib bindings and all inner classes
 -keep class org.drinkless.tdlib.TdApi { *; }
+-keep class org.drinkless.tdlib.TdApi$* { *; }
 -keep class org.drinkless.tdlib.Client { *; }
+-keep class org.drinkless.tdlib.Client$* { *; }
 -keepclassmembers class org.drinkless.tdlib.Client {
   native <methods>;
 }
 
-# Keep model classes used by Room/Serialization
+# Keep model and backup classes used by Room/Serialization
 -keep class app.cloudvault.android.core.model.** { *; }
+-keep class app.cloudvault.android.data.backup.** { *; }
 
 # Keep ViewModels
 -keep class app.cloudvault.android.app.viewmodel.** { *; }
-
-# Keep Compose
--keep class androidx.compose.** { *; }
--keep class androidx.material3.** { *; }
 
 # Keep native methods
 -keepclasseswithmembers class * {

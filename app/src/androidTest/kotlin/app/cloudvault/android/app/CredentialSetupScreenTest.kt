@@ -1,9 +1,8 @@
 package app.cloudvault.android.app
 
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.setContent
 import app.cloudvault.android.app.ui.screen.CredentialSetupScreen
 import app.cloudvault.android.core.designsystem.theme.CloudVaultTheme
 import org.junit.Rule
@@ -11,10 +10,10 @@ import org.junit.Test
 
 class CredentialSetupScreenTest {
 
-  @get:Rule val composeRule = createAndroidComposeRule()
+  @get:Rule val composeRule = createComposeRule()
 
   @Test
-  fun `credential setup screen shows API ID and API hash fields`() {
+  fun credentialSetupScreenShowsApiIdAndApiHashFields() {
     composeRule.setContent {
       CloudVaultTheme {
         CredentialSetupScreen(
@@ -28,7 +27,7 @@ class CredentialSetupScreenTest {
   }
 
   @Test
-  fun `save button disabled until fields filled`() {
+  fun saveButtonDisabledUntilFieldsFilled() {
     composeRule.setContent {
       CloudVaultTheme {
         CredentialSetupScreen(
@@ -37,6 +36,6 @@ class CredentialSetupScreenTest {
         )
       }
     }
-    composeRule.onNodeWithText("Save Credentials").assertIsEnabled()
+    composeRule.onNodeWithText("Save Credentials").assertIsNotEnabled()
   }
 }

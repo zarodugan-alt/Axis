@@ -1,25 +1,22 @@
 package app.cloudvault.android.core.database
 
-import androidx.room.Room
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelper
-import androidx.test.core.app.ApplicationProvider
+import androidx.room.Database
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.Assert.*
-import kotlin.test.assertFailsWith
 
 /**
- * Room migration and constraint test scaffold. Runs on Robolectric/JUnit; no
+ * Room migration and constraint test scaffold. Runs on JUnit; no
  * Telegram credentials or network required.
  */
 class RoomMigrationTest {
 
   @Test
   fun `schema version is 1`() {
-    assertEquals(1, AppDatabase::class.java
-        .getAnnotation(androidx.room.Database::class.java)!!.version())
+    assertEquals(
+      1,
+      AppDatabase::class.java.getAnnotation(Database::class.java)!!.version,
+    )
   }
 
   @Test

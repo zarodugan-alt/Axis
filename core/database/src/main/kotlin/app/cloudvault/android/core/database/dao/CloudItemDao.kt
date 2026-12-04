@@ -1,11 +1,11 @@
 package app.cloudvault.android.core.database.dao
 
-import app.cloudvault.android.core.database.entity.CloudItemEntity
-import app.cloudvault.android.core.database.entity.FtsCloudItemEntity
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.Query
 import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import app.cloudvault.android.core.database.entity.CloudItemEntity
+import app.cloudvault.android.core.database.entity.FtsCloudItemEntity
 
 @Dao
 interface CloudItemDao {
@@ -40,11 +40,23 @@ interface CloudItemDao {
   @Query("UPDATE cloud_item SET tdlibFileId = :fileId WHERE localItemId = :id")
   suspend fun updateFileId(id: String, fileId: Long?)
 
-  @Query("""
-    SELECT * FROM cloud_item_fts
-    WHERE cloud_item_fts MATCH :query
-    ORDER BY rank
+  @Query(
+    """
+    SELECT * FROM cloud_item
+    WHERE (
+      originalFileName LIKE '%' || :query || '%'
+      OR displayName LIKE '%' || :query || '%'
+      OR caption LIKE '%' || :query || '%'
+    )
+    AND (:itemKind IS NULL OR itemKind = :itemKind)
+    ORDER BY messageDate DESC
     LIMIT :limit OFFSET :offset
-  """)
-  suspend fun search(query: String, limit: Int, offset: Int): List<FtsCloudItemEntity>
+    """,
+  )
+  suspend fun search(
+    query: String,
+    itemKind: String?,
+    limit: Int,
+    offset: Int,
+  ): List<CloudItemEntity>
 }
