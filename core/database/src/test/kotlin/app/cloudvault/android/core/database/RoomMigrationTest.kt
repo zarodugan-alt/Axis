@@ -1,7 +1,7 @@
 package app.cloudvault.android.core.database
 
-import androidx.room.Database
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,10 +13,9 @@ class RoomMigrationTest {
 
   @Test
   fun `schema version is 1`() {
-    assertEquals(
-      1,
-      AppDatabase::class.java.getAnnotation(Database::class.java)!!.version,
-    )
+    assertEquals(1, AppDatabase.SCHEMA_VERSION)
+    val implClass = Class.forName("${AppDatabase::class.java.name}_Impl")
+    assertNotNull(implClass)
   }
 
   @Test

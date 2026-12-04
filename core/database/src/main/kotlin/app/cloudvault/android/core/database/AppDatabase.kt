@@ -46,7 +46,7 @@ import app.cloudvault.android.core.database.entity.WorkspaceEntity
     ItemTagEntity::class,
     TransferEntity::class,
   ],
-  version = 1,
+  version = AppDatabase.SCHEMA_VERSION,
   exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -62,6 +62,8 @@ abstract class AppDatabase : RoomDatabase() {
   abstract fun sourceSyncCursorDao(): SourceSyncCursorDao
 
   companion object {
+    const val SCHEMA_VERSION = 1
+
     @Volatile private var instance: AppDatabase? = null
 
     val FUTURE_MIGRATIONS: List<Migration> = emptyList()
