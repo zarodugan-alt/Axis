@@ -7,12 +7,12 @@ plugins {
 
 android {
   namespace = "app.cloudvault.android"
-  compileSdk = libs.versions.compileSdk.toInt()
+  compileSdk = 34
 
   defaultConfig {
     applicationId = "app.cloudvault.android"
-    minSdk = libs.versions.minSdk.toInt()
-    targetSdk = libs.versions.targetSdk.toInt()
+    minSdk = 24
+    targetSdk = 34
     versionCode = 1
     versionName = "1.0.0"
     vectorDrawables {
@@ -37,9 +37,6 @@ android {
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
   }
-  kotlinOptions {
-    jvmTarget = "17"
-  }
 
   buildFeatures {
     compose = true
@@ -56,6 +53,12 @@ android {
     libs {
       excludes += "/META-INF/{AL2.0,LGPL2.1,LGPL3.0,LGPL3.0,libc,yaml}.txt"
     }
+  }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+  kotlinOptions {
+    jvmTarget = "17"
   }
 }
 

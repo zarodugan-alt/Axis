@@ -4,11 +4,11 @@ plugins {
 
 android {
   namespace = "app.cloudvault.android.core.settings"
-  compileSdk = libs.versions.compileSdk.toInt()
+  compileSdk = 34
 
   defaultConfig {
-    minSdk = libs.versions.minSdk.toInt()
-    targetSdk = libs.versions.targetSdk.toInt()
+    minSdk = 24
+    targetSdk = 34
   }
 
   buildTypes {
@@ -24,6 +24,9 @@ android {
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
   }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
   kotlinOptions {
     jvmTarget = "17"
   }
