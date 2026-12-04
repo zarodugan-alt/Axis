@@ -23,17 +23,6 @@ android {
     }
   }
 
-  sourceSets {
-    main {
-      java {
-        srcDirs("src/main/java")
-      }
-      jniLibs {
-        srcDirs("src/main/jniLibs")
-      }
-    }
-  }
-
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
