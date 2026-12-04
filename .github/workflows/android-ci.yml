@@ -37,52 +37,82 @@ jobs:
       - name: Compile debug Kotlin and androidTest sources
         run: |
           set +e
-          ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace > /tmp/compile.log 2>&1
+          ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin > /tmp/compile.log 2>&1
           EXIT_CODE=$?
           cat /tmp/compile.log
           if [ $EXIT_CODE -ne 0 ]; then
-            grep -E '(^e: |^> |FAILURE:|What went wrong|Exception:|Error:)' /tmp/compile.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line:0:240}"
-            done
+            python3 - /tmp/compile.log <<'PY'
+          import sys
+          txt = open(sys.argv[1], errors="replace").read().splitlines()
+          err_lines = [l for l in txt if l.startswith("e: ") or "FAILED" in l or l.startswith("> ") and "Task :" not in l or "Could not resolve" in l or "Unresolved reference" in l or "error:" in l.lower()]
+          if not err_lines:
+              idx = next((i for i, l in enumerate(txt) if "What went wrong" in l or "FAILURE:" in l), max(0, len(txt) - 25))
+              err_lines = txt[idx:idx+25]
+          chunk = " || ".join(l.strip() for l in err_lines[:40])
+          for i in range(0, min(len(chunk), 7000), 900):
+              print(f"::error::{chunk[i:i+900]}")
+          PY
             exit $EXIT_CODE
           fi
 
       - name: Run unit tests
         run: |
           set +e
-          ./gradlew testDebugUnitTest --stacktrace > /tmp/test.log 2>&1
+          ./gradlew testDebugUnitTest > /tmp/test.log 2>&1
           EXIT_CODE=$?
           cat /tmp/test.log
           if [ $EXIT_CODE -ne 0 ]; then
-            grep -E '(FAILED|FAILURE:|What went wrong|^> |Exception:|AssertionError)' /tmp/test.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line:0:240}"
-            done
+            python3 - /tmp/test.log <<'PY'
+          import sys
+          txt = open(sys.argv[1], errors="replace").read().splitlines()
+          err_lines = [l for l in txt if "FAILED" in l or "Exception" in l or "Error" in l or (l.startswith("> ") and "Task :" not in l)]
+          if not err_lines:
+              err_lines = txt[-30:]
+          chunk = " || ".join(l.strip() for l in err_lines[:40])
+          for i in range(0, min(len(chunk), 7000), 900):
+              print(f"::error::{chunk[i:i+900]}")
+          PY
             exit $EXIT_CODE
           fi
 
       - name: Run Android Lint
         run: |
           set +e
-          ./gradlew lintDebug --stacktrace > /tmp/lint.log 2>&1
+          ./gradlew lintDebug > /tmp/lint.log 2>&1
           EXIT_CODE=$?
           cat /tmp/lint.log
           if [ $EXIT_CODE -ne 0 ]; then
-            grep -E '(Error:|FAILURE:|What went wrong|^> )' /tmp/lint.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line:0:240}"
-            done
+            python3 - /tmp/lint.log <<'PY'
+          import sys
+          txt = open(sys.argv[1], errors="replace").read().splitlines()
+          err_lines = [l for l in txt if "Error:" in l or "FAILED" in l or (l.startswith("> ") and "Task :" not in l)]
+          if not err_lines:
+              err_lines = txt[-30:]
+          chunk = " || ".join(l.strip() for l in err_lines[:40])
+          for i in range(0, min(len(chunk), 7000), 900):
+              print(f"::error::{chunk[i:i+900]}")
+          PY
             exit $EXIT_CODE
           fi
 
       - name: Assemble debug and release APKs
         run: |
           set +e
-          ./gradlew assembleDebug assembleRelease --stacktrace > /tmp/assemble.log 2>&1
+          ./gradlew assembleDebug assembleRelease > /tmp/assemble.log 2>&1
           EXIT_CODE=$?
           cat /tmp/assemble.log
           if [ $EXIT_CODE -ne 0 ]; then
-            grep -E '(^e: |^> |FAILURE:|What went wrong|Missing classes|Error:)' /tmp/assemble.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line:0:240}"
-            done
+            python3 - /tmp/assemble.log <<'PY'
+          import sys
+          txt = open(sys.argv[1], errors="replace").read().splitlines()
+          err_lines = [l for l in txt if l.startswith("e: ") or "FAILED" in l or "Missing classes" in l or "Error:" in l or (l.startswith("> ") and "Task :" not in l)]
+          if not err_lines:
+              idx = next((i for i, l in enumerate(txt) if "What went wrong" in l or "FAILURE:" in l), max(0, len(txt) - 25))
+              err_lines = txt[idx:idx+25]
+          chunk = " || ".join(l.strip() for l in err_lines[:40])
+          for i in range(0, min(len(chunk), 7000), 900):
+              print(f"::error::{chunk[i:i+900]}")
+          PY
             exit $EXIT_CODE
           fi
 
