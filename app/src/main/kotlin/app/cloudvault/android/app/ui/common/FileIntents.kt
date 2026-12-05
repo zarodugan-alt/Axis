@@ -19,7 +19,7 @@ import java.io.File
 
 /** Remembers a single-file picker that returns a persistable content URI. */
 @Composable
-fun rememberFilePicker(onPicked: (Uri) -> Unit): ManagedActivityResultLauncher<Array<String>> =
+fun rememberFilePicker(onPicked: (Uri) -> Unit): ManagedActivityResultLauncher<Array<String>, Uri?> =
   rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) onPicked(uri)
   }
@@ -29,7 +29,7 @@ fun rememberFilePicker(onPicked: (Uri) -> Unit): ManagedActivityResultLauncher<A
 fun rememberCreateDocument(
   mimeType: String,
   onCreated: (Uri) -> Unit,
-): ManagedActivityResultLauncher<String> =
+): ManagedActivityResultLauncher<String, Uri?> =
   rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mimeType)) { uri ->
     if (uri != null) onCreated(uri)
   }

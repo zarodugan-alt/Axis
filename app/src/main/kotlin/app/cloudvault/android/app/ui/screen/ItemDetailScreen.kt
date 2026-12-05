@@ -60,6 +60,7 @@ import app.cloudvault.android.app.ui.common.shareFile
 import app.cloudvault.android.app.ui.components.LocalThumbnail
 import app.cloudvault.android.app.ui.components.formatBytes
 import app.cloudvault.android.app.ui.components.formatDuration
+import app.cloudvault.android.app.ui.components.label
 import app.cloudvault.android.app.ui.components.formatRelative
 import app.cloudvault.android.app.viewmodel.ItemDetailViewModel
 import app.cloudvault.android.core.designsystem.component.MediaPlaceholder

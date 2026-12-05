@@ -44,6 +44,7 @@ import app.cloudvault.android.app.ui.screen.UploadScreen
 import app.cloudvault.android.app.ui.shell.ShellTab
 import app.cloudvault.android.app.ui.shell.ShellTransferRibbon
 import app.cloudvault.android.app.ui.shell.VaultBottomBar
+import app.cloudvault.android.app.ui.shell.VaultTopBar
 import app.cloudvault.android.app.viewmodel.ChannelsViewModel
 import app.cloudvault.android.app.viewmodel.SettingsViewModel
 import app.cloudvault.android.core.designsystem.theme.VaultColors
@@ -110,7 +111,7 @@ fun AppNavigator() {
         onOpenFolder = { id -> navController.navigate("folder/${Uri.encode(id)}") },
         onOpenSearch = { navController.navigate(NavDestination.Search.route) },
         onOpenSettings = { navController.navigate(NavDestination.Settings.route) },
-        onUpload = { navController.navigate(NavDestination.Upload.route) },
+        onUpload = { navController.navigate("upload") },
         onCreateChannel = { navController.navigate(NavDestination.CredentialSetup.route) },
         onLoggedOut = {
           navController.navigate(NavDestination.Bootstrap.route) { popUpTo(0) { inclusive = true } }
@@ -216,7 +217,7 @@ private fun ShellScaffold(
   content: @Composable () -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxSize().background(VaultColors.Canvas)) {
-    app.cloudvault.android.core.designsystem.component.VaultTopBar(title = title, onBack = onBack)
+    VaultTopBar(title = title, onBack = onBack)
     content()
   }
 }

@@ -44,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.cloudvault.android.app.ui.components.FileRow
 import app.cloudvault.android.app.ui.components.MediaGrid
 import app.cloudvault.android.app.ui.components.formatBytes
+import app.cloudvault.android.app.ui.components.label
 import app.cloudvault.android.app.ui.components.formatRelative
 import app.cloudvault.android.app.viewmodel.FeedFilter
 import app.cloudvault.android.app.viewmodel.FeedViewModel

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -391,7 +392,7 @@ fun SheetHeader(title: String, onClose: () -> Unit) {
     )
     IconButton(onClick = onClose) {
       Icon(
-        androidx.compose.material.icons.Icons.Filled.Close,
+        Icons.Filled.Close,
         contentDescription = "Close",
         tint = VaultColors.TextSecondary,
       )
