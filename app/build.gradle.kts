@@ -60,7 +60,6 @@ dependencies {
   implementation(project(":core:settings"))
   implementation(project(":core:telegram"))
   implementation(project(":core:designsystem"))
-  implementation(project(":tdlib-bindings"))
 
   implementation(libs.kotlin.stdlib)
   implementation(libs.kotlinx.coroutines.android)
