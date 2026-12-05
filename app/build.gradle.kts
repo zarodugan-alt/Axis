@@ -12,18 +12,11 @@ android {
     minSdk = 24
     versionCode = 1
     versionName = "1.0.0"
-    vectorDrawables {
-      useSupportLibrary = true
-    }
   }
 
   buildTypes {
     release {
-      isMinifyEnabled = true
-      proguardFiles(
-        getDefaultProguardFile("proguard-android-optimize.txt"),
-        file("proguard-rules.pro")
-      )
+      isMinifyEnabled = false
     }
     debug {
       isMinifyEnabled = false
@@ -38,64 +31,10 @@ android {
   buildFeatures {
     buildConfig = true
   }
-
-  packaging {
-    resources {
-      excludes += "/META-INF/{AL2.0,LGPL2.1,LGPL3.0,LGPL3.0,libc,yaml}.txt"
-    }
-    libs {
-      excludes += "/META-INF/{AL2.0,LGPL2.1,LGPL3.0,LGPL3.0,libc,yaml}.txt"
-    }
-  }
 }
-
 
 dependencies {
   implementation(project(":data"))
-  implementation(project(":core:settings"))
-  implementation(project(":core:telegram"))
-
   implementation(libs.kotlin.stdlib)
   implementation(libs.kotlinx.coroutines.android)
-  implementation(libs.kotlinx.serialization.json)
-
-  implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.core.splashscreen)
-  implementation(libs.androidx.compose.bom)
-  implementation(libs.androidx.compose.material3)
-  implementation(libs.androidx.compose.foundation)
-  implementation(libs.androidx.compose.foundation.layout)
-  implementation(libs.androidx.compose.runtime)
-  implementation(libs.androidx.compose.ui)
-  implementation(libs.androidx.compose.ui.tooling)
-  implementation(libs.androidx.compose.ui.tooling.preview)
-  implementation(libs.androidx.compose.ui.util)
-  implementation(libs.androidx.lifecycle.runtimeCompose)
-  implementation(libs.androidx.lifecycle.viewModelCompose)
-  implementation(libs.androidx.navigation.compose)
-  implementation(libs.androidx.navigation3.runtime)
-  implementation(libs.androidx.navigation3.ui)
-  implementation(libs.androidx.savedstate.compose)
-  implementation("androidx.window:window-manager:1.3.0")
-
-  implementation(libs.coil.kt)
-  implementation(libs.coil.kt.compose)
-
-  // Media3 playback
-  implementation(libs.media3.exoplayer)
-  implementation(libs.media3.common)
-  implementation(libs.media3.datasource)
-
-  // Biometric app lock
-  implementation(libs.androidx.biometric)
-
-  // Test fixtures (debug only)
-  debugImplementation(libs.androidx.test.core)
-  debugImplementation(libs.androidx.test.runner)
-  debugImplementation(libs.androidx.test.rules)
-  debugImplementation(libs.androidx.test.ext)
-  debugImplementation(libs.androidx.lifecycle.runtimeTesting)
-  debugImplementation(libs.turbine)
-  debugImplementation(libs.robolectric)
-  debugImplementation(libs.truth)
 }
