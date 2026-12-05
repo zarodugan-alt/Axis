@@ -115,8 +115,8 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          # Capture Kotlin compilation errors and build failures
-          grep -iE "^e:|error:|FAILED|BUILD FAILED|Execution failed|unresolved reference|Unresolved reference|Cannot access|incompatible types|type mismatch|wrong number|not enough|too many" /tmp/assemble-debug-output.txt 2>/dev/null | grep -v "^\s*at " | head -10 || true
+          # Capture all non-trivial output lines (not task status, not whitespace)
+          grep -vE "^\s*(>|Task|\-\-|UP-TO-DATE|NO-SOURCE|FROM-CACHE|$)" /tmp/assemble-debug-output.txt 2>/dev/null | grep -v "^\s*at " | head -15 || true
           cat /tmp/assemble-debug-output.txt
           exit $GRADLE_EXIT
 
