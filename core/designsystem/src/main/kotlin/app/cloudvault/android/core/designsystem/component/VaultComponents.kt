@@ -690,10 +690,10 @@ fun VaultThumb(
   shape: RoundedCornerShape = RoundedCornerShape(18.dp),
   content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
-  Surface(
-    modifier = modifier.clip(shape),
-    color = VaultColors.Slate,
-    shape = shape,
+  Box(
+    modifier = modifier
+      .clip(shape)
+      .background(VaultColors.Slate, shape),
     content = content,
   )
 }
