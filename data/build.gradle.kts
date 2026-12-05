@@ -28,10 +28,6 @@ android {
 
 dependencies {
   api(project(":domain"))
-  api(project(":core:common"))
-  api(project(":core:database"))
-  api(project(":core:settings"))
-  api(project(":core:telegram"))
   api(project(":tdlib-bindings"))
 
   api(libs.kotlin.stdlib)

@@ -57,8 +57,6 @@ android {
 
 dependencies {
   implementation(project(":data"))
-  implementation(project(":core:settings"))
-  implementation(project(":core:telegram"))
   implementation(project(":tdlib-bindings"))
 
   implementation(libs.kotlin.stdlib)
