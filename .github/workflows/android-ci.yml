@@ -71,7 +71,31 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
-        run: ./gradlew lintDebug --stacktrace
+        id: lint
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew lintDebug --stacktrace 2>&1 | tee /tmp/lint.log
+
+      - name: Fail if lint failed
+        if: steps.lint.outcome == 'failure'
+        run: |
+          {
+            echo "### Android Lint failure"
+            echo '```'
+            grep -nE "Error:|Warning:|Lint found|FAILURE:|What went wrong|Execution failed|e: " /tmp/lint.log | head -120
+            if [ -f app/build/reports/lint-results-debug.txt ]; then
+              echo '--- lint-results-debug.txt ---'
+              head -200 app/build/reports/lint-results-debug.txt
+            fi
+            echo '```'
+          } > ci-lint-report.md
+          git config user.name "android-ci"
+          git config user.email "android-ci@users.noreply.github.com"
+          git add ci-lint-report.md
+          git commit -m "ci: capture lint diagnostics [skip ci]"
+          git push || true
+          exit 1
 
       - name: Assemble debug and release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
