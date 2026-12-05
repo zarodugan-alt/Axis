@@ -57,7 +57,6 @@ android {
 
 dependencies {
   implementation(project(":data"))
-  implementation(project(":core:designsystem"))
   implementation(project(":core:settings"))
   implementation(project(":core:telegram"))
   implementation(project(":tdlib-bindings"))
