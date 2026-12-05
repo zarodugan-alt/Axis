@@ -22,7 +22,6 @@ dependencyResolutionManagement {
 rootProject.name = "cloudvault"
 
 include(":app")
-include(":domain")
 include(":data")
 include(":core:model")
 include(":core:common")
