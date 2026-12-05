@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import app.cloudvault.android.app.navigation.AppNavigator
+import app.cloudvault.android.app.ui.screen.AppLockGate
 import app.cloudvault.android.core.designsystem.theme.CloudVaultTheme
 import app.cloudvault.android.core.designsystem.theme.VaultColors
 import dagger.hilt.android.AndroidEntryPoint
@@ -26,7 +27,7 @@ class MainActivity : AppCompatActivity() {
           modifier = Modifier.fillMaxSize().background(VaultColors.Canvas),
           color = VaultColors.Canvas,
         ) {
-          AppNavigator()
+          AppLockGate { AppNavigator() }
         }
       }
     }
