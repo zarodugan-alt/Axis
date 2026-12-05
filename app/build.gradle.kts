@@ -1,6 +1,7 @@
 plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.kotlinSerialization)
+  alias(libs.plugins.kotlinComposeCompiler)
 }
 
 android {
@@ -56,6 +57,7 @@ android {
 
 dependencies {
   implementation(project(":data"))
+  implementation(project(":core:designsystem"))
   implementation(project(":core:settings"))
   implementation(project(":core:telegram"))
   implementation(project(":tdlib-bindings"))
