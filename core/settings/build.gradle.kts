@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
   alias(libs.plugins.androidLibrary)
+  alias(libs.plugins.kotlinKsp)
+  alias(libs.plugins.hilt)
 }
 
 android {
@@ -32,4 +34,8 @@ dependencies {
   api(libs.androidx.datastore)
   api(libs.androidx.datastore.core)
   api(libs.androidx.datastore.preferences)
+
+  implementation(libs.hilt.android)
+  ksp(libs.hilt.compiler)
+  ksp(libs.kotlin.metadata)
 }
