@@ -40,7 +40,10 @@ jobs:
           ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace 2>&1 | tee /tmp/compile.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -E "^(e: |w: .* error)" /tmp/compile.log | head -40 | while IFS= read -r line; do
+            grep -E "^(e: |> Task .*FAILED|FAILURE:|\* What went wrong|Caused by|Execution failed|error:|Unresolved|Could not)" /tmp/compile.log | head -40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            tail -c 3500 /tmp/compile.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g' | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi
