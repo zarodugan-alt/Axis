@@ -115,8 +115,8 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace > /tmp/assemble-debug-output.txt 2>&1
           GRADLE_EXIT=$?
           echo "::error::assembleDebug exit code: $GRADLE_EXIT"
-          # Capture actual error lines from Gradle output as annotations
-          grep -iE "^e:|error|failed|exception|caused|what went|problem|cannot|could not|unable|invalid|mismatch|requires|Plugin|task.*failed|AAPT|manifest|compilation|Kotlin|Room|kapt|annotation|sourceSet|jniLibs|srcDir" /tmp/assemble-debug-output.txt 2>/dev/null | grep -v "^\s*at " | head -8 || true
+          # Capture Gradle failure output - lines around BUILD FAILED
+          grep -n -iE "BUILD|FAIL|error|Exception|Could not|resolved|task.*:|Compilation|compile" /tmp/assemble-debug-output.txt 2>/dev/null | tail -20 || true
           cat /tmp/assemble-debug-output.txt
           exit $GRADLE_EXIT
 

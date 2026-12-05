@@ -27,6 +27,7 @@ android {
 
 
 dependencies {
+  api(project(":core:model"))
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
 }
