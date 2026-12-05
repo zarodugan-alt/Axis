@@ -44,7 +44,7 @@ import app.cloudvault.android.app.ui.screen.UploadScreen
 import app.cloudvault.android.app.ui.shell.ShellTab
 import app.cloudvault.android.app.ui.shell.ShellTransferRibbon
 import app.cloudvault.android.app.ui.shell.VaultBottomBar
-import app.cloudvault.android.app.ui.shell.VaultTopBar
+import app.cloudvault.android.app.ui.shell.VaultTopBar as ShellTopBar
 import app.cloudvault.android.app.viewmodel.ChannelsViewModel
 import app.cloudvault.android.app.viewmodel.SettingsViewModel
 import app.cloudvault.android.core.designsystem.theme.VaultColors
@@ -217,7 +217,7 @@ private fun ShellScaffold(
   content: @Composable () -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxSize().background(VaultColors.Canvas)) {
-    VaultTopBar(title = title, onBack = onBack)
+    app.cloudvault.android.core.designsystem.component.VaultTopBar(title = title, onBack = onBack)
     content()
   }
 }
@@ -258,7 +258,7 @@ private fun MainShell(
 
   Box(modifier = Modifier.fillMaxSize().background(VaultColors.Canvas)) {
     Column(modifier = Modifier.fillMaxSize()) {
-      VaultTopBar(
+      ShellTopBar(
         syncLabel = syncLabel,
         syncOnline = ready != null,
         onSearch = onOpenSearch,
