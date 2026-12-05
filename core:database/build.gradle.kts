@@ -35,5 +35,5 @@ dependencies {
   api(libs.androidx.room.paging)
   api(libs.androidx.paging.runtime)
 
-  implementation(libs.androidx.sqlcipher)
+
 }
