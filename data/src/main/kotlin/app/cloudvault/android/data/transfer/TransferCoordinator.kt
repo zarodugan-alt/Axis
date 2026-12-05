@@ -164,7 +164,7 @@ class TransferCoordinator(
         val fileId = documentFileId(content)
         if (fileId != null) {
           synchronized(fileTransfers) {
-            fileTransfers[fileId] = transferId
+            fileTransfers[fileId.toLong()] = transferId
             pendingByMessageId[message.id] = transferId
           }
           transferDao.insert(
