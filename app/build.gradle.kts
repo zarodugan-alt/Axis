@@ -34,7 +34,6 @@ android {
 }
 
 dependencies {
-  implementation(project(":data"))
   implementation(libs.kotlin.stdlib)
   implementation(libs.kotlinx.coroutines.android)
 }
