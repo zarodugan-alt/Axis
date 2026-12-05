@@ -183,6 +183,9 @@ class TelegramGatewayRepository(
     }
   }
 
+  /** True once the native engine answered at least one request. */
+  fun engineAvailable(): Boolean = gateway.engineAvailable
+
   override suspend fun submitTdLibParameters(credentials: ApiCredentials) {
     withContext(AppDispatchers.io) {
       cachedCredentials = credentials

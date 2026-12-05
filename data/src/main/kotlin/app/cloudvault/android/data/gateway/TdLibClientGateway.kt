@@ -37,13 +37,31 @@ class TdLibClientGateway private constructor() {
         existing
       } else {
         closed = false
-        Client.create(
-          Client.ResultHandler { result -> onTdLibResult(result) },
-          null,
-          null,
-        ).also { activeClient = it }
+        try {
+          Client.create(
+            Client.ResultHandler { result -> onTdLibResult(result) },
+            null,
+            null,
+          ).also {
+            activeClient = it
+            engineAvailable = true
+          }
+        } catch (error: Throwable) {
+          // Native TDLib is unavailable on this ABI/build. The app stays fully
+          // usable in Local Vault mode; Telegram features report a real error.
+          if (error is VirtualMachineError && error !is StackOverflowError) throw error
+          engineAvailable = false
+          throw TdLibException(
+            "Telegram engine is unavailable on this device build. Local Vault still works.",
+            -2,
+          )
+        }
       }
     }
+
+  /** True once the native TDLib client has been created successfully. */
+  @Volatile var engineAvailable: Boolean = false
+    private set
 
   @Volatile private var closed = false
 
