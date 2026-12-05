@@ -41,6 +41,9 @@ class CloudItemRepository(
   override fun folderItems(folderId: String): Flow<List<CloudItem>> =
     cloudItemDao.observeByFolder(folderId).map { list -> list.map(::toDomain) }
 
+  override fun tagItems(tagId: String): Flow<List<CloudItem>> =
+    cloudItemDao.observeByTag(tagId).map { list -> list.map(::toDomain) }
+
   override fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>> =
     cloudItemDao.observeSearch(query.trim(), mediaType?.name, 200).map { list -> list.map(::toDomain) }
 

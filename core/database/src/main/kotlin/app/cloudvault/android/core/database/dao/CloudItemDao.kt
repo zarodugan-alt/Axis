@@ -51,6 +51,16 @@ interface CloudItemDao {
   )
   fun observeByFolder(folderId: String): Flow<List<CloudItemEntity>>
 
+  @Query(
+    """
+    SELECT ci.* FROM cloud_item ci
+    INNER JOIN item_tag it ON it.itemId = ci.localItemId
+    WHERE it.tagId = :tagId
+    ORDER BY ci.messageDate DESC
+    """,
+  )
+  fun observeByTag(tagId: String): Flow<List<CloudItemEntity>>
+
   @Query("DELETE FROM cloud_item WHERE localItemId = :id")
   suspend fun deleteById(id: String)
 

@@ -37,6 +37,7 @@ import app.cloudvault.android.app.ui.screen.FolderDetailScreen
 import app.cloudvault.android.app.ui.screen.ItemDetailScreen
 import app.cloudvault.android.app.ui.screen.LibraryScreen
 import app.cloudvault.android.app.ui.screen.SearchScreen
+import app.cloudvault.android.app.ui.screen.TagScreen
 import app.cloudvault.android.app.ui.screen.SecurityScreen
 import app.cloudvault.android.app.ui.screen.SettingsScreen
 import app.cloudvault.android.app.ui.screen.TransfersScreen
@@ -109,6 +110,7 @@ fun AppNavigator() {
         onOpenItem = { id -> navController.navigate("item/${Uri.encode(id)}") },
         onOpenChannel = { id -> navController.navigate("channel/${Uri.encode(id)}") },
         onOpenFolder = { id -> navController.navigate("folder/${Uri.encode(id)}") },
+        onOpenTag = { id -> navController.navigate("tag/${Uri.encode(id)}") },
         onOpenSearch = { navController.navigate(NavDestination.Search.route) },
         onOpenSettings = { navController.navigate(NavDestination.Settings.route) },
         onUpload = { navController.navigate("upload") },
@@ -156,6 +158,17 @@ fun AppNavigator() {
     ) { entry ->
       FolderDetailScreen(
         folderId = entry.arguments?.getString("folderId").orEmpty(),
+        onBack = { navController.popBackStack() },
+        onOpenItem = { id -> navController.navigate("item/${Uri.encode(id)}") },
+      )
+    }
+
+    composable(
+      route = "tag/{tagId}",
+      arguments = listOf(navArgument("tagId") { type = NavType.StringType }),
+    ) { entry ->
+      TagScreen(
+        tagId = entry.arguments?.getString("tagId").orEmpty(),
         onBack = { navController.popBackStack() },
         onOpenItem = { id -> navController.navigate("item/${Uri.encode(id)}") },
       )
@@ -231,6 +244,7 @@ private fun MainShell(
   onOpenItem: (String) -> Unit,
   onOpenChannel: (String) -> Unit,
   onOpenFolder: (String) -> Unit,
+  onOpenTag: (String) -> Unit,
   onOpenSearch: () -> Unit,
   onOpenSettings: () -> Unit,
   onUpload: () -> Unit,
@@ -279,7 +293,7 @@ private fun MainShell(
           )
           ShellTab.LIBRARY -> LibraryScreen(
             onOpenFolder = onOpenFolder,
-            onOpenTag = { tab = ShellTab.LIBRARY },
+            onOpenTag = onOpenTag,
             onOpenChannel = onOpenChannel,
           )
           ShellTab.TRANSFERS -> TransfersScreen()

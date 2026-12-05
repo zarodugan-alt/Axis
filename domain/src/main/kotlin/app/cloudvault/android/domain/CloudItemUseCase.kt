@@ -20,6 +20,9 @@ interface CloudItemUseCase {
   /** Stream of items in a folder. */
   fun folderItems(folderId: String): Flow<List<CloudItem>>
 
+  /** Stream of items tagged with [tagId]. */
+  fun tagItems(tagId: String): Flow<List<CloudItem>>
+
   /** Search items across sources. */
   fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>>
 
