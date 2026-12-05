@@ -49,8 +49,8 @@ import app.cloudvault.android.core.designsystem.theme.VaultColors
  */
 @Composable
 fun AppLockGate(
-  content: @Composable () -> Unit,
   viewModel: SettingsViewModel = hiltViewModel(),
+  content: @Composable () -> Unit,
 ) {
   val security by viewModel.security.collectAsState()
   val context = LocalContext.current

@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
           modifier = Modifier.fillMaxSize().background(VaultColors.Canvas),
           color = VaultColors.Canvas,
         ) {
-          AppLockGate { AppNavigator() }
+          AppLockGate(content = { AppNavigator() })
         }
       }
     }
