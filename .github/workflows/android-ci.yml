@@ -35,19 +35,23 @@ jobs:
             "platforms;android-36"
 
       - name: Compile debug Kotlin and androidTest sources
+        id: compile
+        continue-on-error: true
         run: |
           set -o pipefail
           ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace 2>&1 | tee /tmp/compile.log
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ]; then
-            grep -E "^(e: |> Task .*FAILED|FAILURE:|\* What went wrong|Caused by|Execution failed|error:|Unresolved|Could not)" /tmp/compile.log | head -40 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-            tail -c 3500 /tmp/compile.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g' | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-          fi
-          exit "$status"
+
+      - name: Upload compile log
+        if: steps.compile.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: compile-log
+          path: /tmp/compile.log
+          retention-days: 2
+
+      - name: Fail if compilation failed
+        if: steps.compile.outcome == 'failure'
+        run: exit 1
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
