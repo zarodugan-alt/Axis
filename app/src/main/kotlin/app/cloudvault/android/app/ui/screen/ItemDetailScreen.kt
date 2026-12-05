@@ -477,6 +477,7 @@ private fun DetailRow(label: String, value: String) {
 }
 
 /** Minimal, lifecycle-safe ExoPlayer surface for cached video/audio. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun VideoStage(path: String, isAudio: Boolean) {
   val context = LocalContext.current
