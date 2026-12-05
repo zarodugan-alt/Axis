@@ -39,5 +39,5 @@ dependencies {
   api(libs.androidx.work.ktx)
   api(libs.androidx.lifecycle.runtimeCompose)
 
-  annotationProcessor(libs.androidx.room.compiler)
+
 }
