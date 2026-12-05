@@ -11,6 +11,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -35,7 +37,27 @@ jobs:
             "platforms;android-36"
 
       - name: Compile debug Kotlin and androidTest sources
-        run: ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace
+        id: compile
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace 2>&1 | tee /tmp/compile.log
+
+      - name: Report compilation problems
+        if: steps.compile.outcome == 'failure'
+        run: |
+          {
+            echo "### Compilation failure"
+            echo '```'
+            grep -nE "e: |error:|FAILURE:|What went wrong|Execution failed|Unresolved reference" /tmp/compile.log | head -120
+            echo '```'
+          } > ci-report.md
+          git config user.name "android-ci"
+          git config user.email "android-ci@users.noreply.github.com"
+          git add ci-report.md
+          git commit -m "ci: capture build diagnostics [skip ci]" || true
+          git push || true
+          exit 1
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
