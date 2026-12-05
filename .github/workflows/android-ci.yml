@@ -11,6 +11,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -51,7 +53,19 @@ jobs:
 
       - name: Fail if compilation failed
         if: steps.compile.outcome == 'failure'
-        run: exit 1
+        run: |
+          {
+            echo "### Kotlin/Android compile failure"
+            echo '```'
+            grep -nE "e: |FAILURE:|What went wrong|Caused by|Execution failed|error:|Unresolved reference|Could not (resolve|find|open|create)" /tmp/compile.log | head -120
+            echo '```'
+          } > ci-compile-report.md
+          git config user.name "android-ci"
+          git config user.email "android-ci@users.noreply.github.com"
+          git add ci-compile-report.md
+          git commit -m "ci: capture compile diagnostics [skip ci]"
+          git push || true
+          exit 1
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
