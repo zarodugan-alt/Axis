@@ -32,7 +32,6 @@ dependencies {
   api(project(":core:database"))
   api(project(":core:settings"))
   api(project(":core:telegram"))
-  api(project(":tdlib-bindings"))
 
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
