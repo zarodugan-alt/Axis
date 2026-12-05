@@ -176,12 +176,16 @@ fun UploadScreen(
                   color = VaultColors.TextSecondary,
                   modifier = Modifier.weight(1f),
                 )
-                Text(
-                  "Remove",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = VaultColors.SignalBlue,
-                  modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)),
-                )
+                androidx.compose.material3.TextButton(
+                  onClick = { picked = picked - path },
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                  Text(
+                    "Remove",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = VaultColors.SignalBlue,
+                  )
+                }
               }
             }
           }

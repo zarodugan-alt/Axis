@@ -168,6 +168,13 @@ fun FeedScreen(
                 label = "Upload something",
                 onClick = onUpload,
               )
+            } else {
+              VaultButton(
+                label = "Show all",
+                onClick = { viewModel.filter.value = FeedFilter.ALL },
+                accent = VaultColors.Slate,
+                contentColor = VaultColors.TextPrimary,
+              )
             }
           },
         )
