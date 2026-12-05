@@ -32,6 +32,7 @@ kotlin {
 
 dependencies {
   api(project(":core:model"))
+  implementation(project(":core:settings"))
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
   api(libs.androidx.room.runtime)

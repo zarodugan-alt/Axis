@@ -111,12 +111,14 @@ dependencies {
   implementation(libs.media3.exoplayer)
   implementation(libs.media3.common)
   implementation(libs.media3.datasource)
+  implementation(libs.media3.ui)
 
   // Biometric app lock
   implementation(libs.androidx.biometric)
 
   // Hilt DI
   implementation(libs.hilt.android)
+  implementation(libs.hilt.navigation.compose)
   ksp(libs.hilt.compiler)
   ksp(libs.kotlin.metadata)
 

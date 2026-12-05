@@ -2,8 +2,8 @@ package app.cloudvault.android.app.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,202 +12,200 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
-import app.cloudvault.android.core.designsystem.component.NeonCard
-import app.cloudvault.android.core.designsystem.component.NeonIconButton
-import app.cloudvault.android.core.designsystem.component.NeonSection
-import app.cloudvault.android.core.designsystem.theme.ColorPalette
+import androidx.hilt.navigation.compose.hiltViewModel
+import app.cloudvault.android.app.viewmodel.SettingsViewModel
+import app.cloudvault.android.core.designsystem.component.VaultChip
+import app.cloudvault.android.core.designsystem.component.VaultGroup
+import app.cloudvault.android.core.designsystem.component.VaultSectionHeader
+import app.cloudvault.android.core.designsystem.component.VaultSeparator
+import app.cloudvault.android.core.designsystem.component.VaultToggleRow
+import app.cloudvault.android.core.designsystem.component.VaultTopBar
+import app.cloudvault.android.core.designsystem.component.VaultListRow
+import app.cloudvault.android.core.designsystem.theme.Space
+import app.cloudvault.android.core.designsystem.theme.VaultColors
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Security center: app lock, session posture, data controls. */
 @Composable
 fun SecurityScreen(
-  onNavigateTo: (NavDestination) -> Unit,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-  var biometricEnabled by remember { mutableStateOf(false) }
-  val lockTimeout by remember { mutableStateOf("Immediate") }
+  val security by viewModel.security.collectAsState()
+  var confirmErase by remember { mutableStateOf(false) }
+  val lockOptions = listOf(0L to "Immediately", 30L to "30 sec", 300L to "5 min", 3600L to "1 hour")
 
-  Column(
-    modifier = Modifier
+  LazyColumn(
+    modifier = modifier
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+      .background(VaultColors.Canvas),
+    contentPadding = PaddingValues(bottom = 40.dp),
   ) {
-    TopAppBar(
-      title = { Text("App Lock") },
-      colors = TopAppBarDefaults.topAppBarColors(
-        containerColor = ColorPalette.Charcoal,
-      ),
-      navigationIcon = {
-        NeonIconButton(
-          onClick = { onNavigateTo(NavDestination.Settings) },
-          icon = ArrowBackIcon,
-          contentDescription = "Back",
-        )
-      },
-    )
-
-    NeonSection(
-      title = "Biometric Lock",
-      subtitle = "Lock CloudVault with fingerprint or face authentication. Credentials and keys are never exposed without unlock.",
-    )
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+    item(key = "top") {
+      VaultTopBar(title = "Security center", onBack = onBack)
+    }
+    item(key = "hero") {
+      Column(
+        modifier = Modifier
+          .padding(horizontal = Space.gutter)
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(24.dp))
+          .background(Brush.linearGradient(listOf(VaultColors.Mint.copy(alpha = 0.22f), VaultColors.SignalBlue.copy(alpha = 0.18f))))
+          .padding(18.dp),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Filled.Security, contentDescription = null, tint = VaultColors.Mint, modifier = Modifier.size(24.dp))
+          Spacer(Modifier.width(10.dp))
           Text(
-            text = "Enable App Lock",
-            style = MaterialTheme.typography.bodyMedium,
-            color = ColorPalette.TextPrimary,
-            modifier = Modifier.weight(1f),
-          )
-          Switch(
-            checked = biometricEnabled,
-            onCheckedChange = { biometricEnabled = it },
-            colors = SwitchDefaults.colors(
-              checkedThumbColor = Color.Black,
-              checkedTrackColor = ColorPalette.NeonCyan,
-              uncheckedThumbColor = Color.White,
-              uncheckedTrackColor = ColorPalette.TextMuted,
-            ),
+            "Your vault is encrypted at rest",
+            style = MaterialTheme.typography.titleSmall,
+            color = VaultColors.TextPrimary,
           )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-          text = "When enabled, CloudVault requires biometric authentication on app launch and when returning from background.",
+          "The local index uses SQLCipher with a device-bound key. Telegram credentials and the TDLib database key are wrapped by Android Keystore (AES-256-GCM).",
           style = MaterialTheme.typography.bodySmall,
-          color = ColorPalette.TextSecondary,
+          color = VaultColors.TextSecondary,
+        )
+      }
+      Spacer(Modifier.height(16.dp))
+    }
+
+    item(key = "lockHeader") {
+      VaultSectionHeader(
+        title = "App lock",
+        subtitle = "Separate from Telegram two-step verification",
+        modifier = Modifier.padding(horizontal = Space.gutter),
+      )
+      Spacer(Modifier.height(8.dp))
+    }
+
+    item(key = "lockGroup") {
+      VaultGroup(modifier = Modifier.padding(horizontal = Space.gutter)) {
+        VaultToggleRow(
+          icon = Icons.Filled.Fingerprint,
+          title = "Biometric unlock",
+          subtitle = if (security.hasCredentials) "Fingerprint or face on launch" else "Connect Telegram first",
+          checked = security.biometricEnabled,
+          enabled = security.hasCredentials,
+          onCheckedChange = viewModel::setBiometricEnabled,
+        )
+        VaultSeparator()
+        Column(modifier = Modifier.padding(horizontal = Space.lg, vertical = 12.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Timer, contentDescription = null, tint = VaultColors.SignalBlue, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Auto-lock after", style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary)
+          }
+          Spacer(Modifier.height(10.dp))
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            lockOptions.forEach { (seconds, label) ->
+              VaultChip(
+                label = label,
+                selected = security.autoLockTimeoutSeconds == seconds,
+                onClick = { viewModel.setAutoLock(seconds) },
+              )
+            }
+          }
+        }
+      }
+      Spacer(Modifier.height(16.dp))
+    }
+
+    item(key = "sessionHeader") {
+      VaultSectionHeader(
+        title = "Session",
+        subtitle = "What is stored on this device",
+        modifier = Modifier.padding(horizontal = Space.gutter),
+      )
+      Spacer(Modifier.height(8.dp))
+    }
+
+    item(key = "sessionGroup") {
+      VaultGroup(modifier = Modifier.padding(horizontal = Space.gutter)) {
+        VaultListRow(
+          icon = Icons.Filled.Lock,
+          title = "Stored credentials",
+          subtitle = if (security.hasCredentials) "API ID + hash, Keystore encrypted" else "None stored",
+          iconTint = if (security.hasCredentials) VaultColors.Mint else VaultColors.Amber,
+          trailing = {
+            Text(
+              if (security.hasCredentials) "Secure" else "Not set",
+              style = MaterialTheme.typography.labelSmall,
+              color = VaultColors.TextMuted,
+            )
+          },
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Fingerprint,
+          title = "Login codes & passwords",
+          subtitle = "Never stored — used once and discarded",
+          iconTint = VaultColors.Mint,
+        )
+      }
+      Spacer(Modifier.height(16.dp))
+    }
+
+    item(key = "dangerHeader") {
+      VaultSectionHeader(
+        title = "Data controls",
+        modifier = Modifier.padding(horizontal = Space.gutter),
+      )
+      Spacer(Modifier.height(8.dp))
+    }
+
+    item(key = "dangerGroup") {
+      VaultGroup(modifier = Modifier.padding(horizontal = Space.gutter)) {
+        VaultListRow(
+          icon = Icons.Filled.DeleteForever,
+          title = "Erase all local data",
+          subtitle = "Index, session, staged files, credentials",
+          iconTint = MaterialTheme.colorScheme.error,
+          onClick = { confirmErase = true },
         )
       }
     }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    NeonSection(
-      title = "Auto-Lock Timeout",
-      subtitle = "Lock the app after the app has been in the background for this duration.",
-    )
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "Auto-lock after",
-            style = MaterialTheme.typography.bodyMedium,
-            color = ColorPalette.TextPrimary,
-            modifier = Modifier.weight(1f),
-          )
-          Text(
-            text = lockTimeout,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ColorPalette.NeonCyan,
-            fontWeight = FontWeight.Bold,
-          )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-          text = "Choose when CloudVault automatically locks and requires re-authentication.",
-          style = MaterialTheme.typography.bodySmall,
-          color = ColorPalette.TextSecondary,
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    NeonSection(
-      title = "Security Status",
-      subtitle = "Android Keystore keys are non-exportable. Credentials are encrypted with AES-256-GCM and fresh IVs.",
-    )
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Box(
-            modifier = Modifier
-              .size(12.dp)
-              .background(ColorPalette.NeonCyan, shape = RoundedCornerShape(6.dp)),
-          )
-          Spacer(modifier = Modifier.width(12.dp))
-          Text(
-            text = "Encryption Ready",
-            style = MaterialTheme.typography.bodyMedium,
-            color = ColorPalette.TextPrimary,
-          )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Column(
-          modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          securityRow("Android Keystore", "Non-exportable key, hardware-backed", true)
-          securityRow("AES-256-GCM", "Authenticated encryption with fresh IV per write", true)
-          securityRow("Credential Storage", "Encrypted ciphertext in DataStore, no plaintext", true)
-        }
-      }
-    }
-
-    Spacer(modifier = Modifier.height(24.dp))
   }
-}
 
-@Composable
-private fun securityRow(title: String, detail: String, ok: Boolean) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(
-      modifier = Modifier
-        .size(8.dp)
-        .background(
-          if (ok) ColorPalette.NeonCyan else ColorPalette.NeonRed,
-          shape = RoundedCornerShape(4.dp),
-        ),
+  if (confirmErase) {
+    AlertDialog(
+      onDismissRequest = { confirmErase = false },
+      title = { Text("Erase everything local?") },
+      text = { Text("Telegram messages and channel files stay in the cloud. This device will be reset to a blank vault.") },
+      confirmButton = {
+        TextButton(onClick = {
+          viewModel.eraseLocalData()
+          confirmErase = false
+        }) { Text("Erase", color = MaterialTheme.colorScheme.error) }
+      },
+      dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
     )
-    Spacer(modifier = Modifier.width(8.dp))
-    Column {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.bodySmall,
-        color = ColorPalette.TextPrimary,
-        fontWeight = FontWeight.Medium,
-      )
-      Text(
-        text = detail,
-        style = MaterialTheme.typography.bodySmall,
-        color = ColorPalette.TextSecondary,
-      )
-    }
   }
 }

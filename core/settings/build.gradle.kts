@@ -26,6 +26,7 @@ kotlin {
 
 dependencies {
   api(project(":core:common"))
+  api(project(":core:model"))
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
   api(libs.androidx.datastore)

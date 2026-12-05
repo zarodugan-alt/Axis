@@ -3,12 +3,16 @@ package app.cloudvault.android.domain
 import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.model.MediaType
+import app.cloudvault.android.core.model.Tag
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Use case: browsing, searching, and organizing indexed cloud items.
  */
 interface CloudItemUseCase {
+
+  /** Stream of all indexed items in the active workspace. */
+  fun allItems(): Flow<List<CloudItem>>
 
   /** Stream of items in a source. */
   fun sourceItems(sourceId: String): Flow<List<CloudItem>>
@@ -21,6 +25,18 @@ interface CloudItemUseCase {
 
   /** Get a single item. */
   fun item(itemId: String): Flow<CloudItem?>
+
+  /** Observe folder IDs that contain this item. */
+  fun itemFolderIds(itemId: String): Flow<Set<String>>
+
+  /** Observe tags applied to this item. */
+  fun itemTags(itemId: String): Flow<List<Tag>>
+
+  /** Observe all workspace tags. */
+  fun allTags(): Flow<List<Tag>>
+
+  /** Create or fetch a tag by name and apply it to an item. */
+  suspend fun createAndAssignTag(itemId: String, name: String, color: String? = null): Tag
 
   /** Mark an item available/missing/deleted. */
   suspend fun setAvailability(itemId: String, availability: ItemAvailability)

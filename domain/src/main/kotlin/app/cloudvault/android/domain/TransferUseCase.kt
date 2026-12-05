@@ -12,6 +12,13 @@ interface TransferUseCase {
   /** All transfers for the workspace. */
   fun transfers(): Flow<List<Transfer>>
 
+  /** Stage a SAF content URI and upload it as an uncompressed Telegram document to [sourceId]. */
+  suspend fun uploadFromUri(
+    sourceId: String,
+    sourceUri: String,
+    caption: String? = null,
+  ): String
+
   /** Create an upload transfer record before any file I/O. */
   suspend fun createUpload(
     sourceId: String,
@@ -22,10 +29,10 @@ interface TransferUseCase {
     destinationChatId: Long,
   ): String // transferId
 
-  /** Create a download transfer record. */
+  /** Create and start a download transfer record (optional SAF destinationUri). */
   suspend fun createDownload(
     itemId: String,
-    destinationUri: String,
+    destinationUri: String = "",
   ): String // transferId
 
   /** Update transfer progress. */

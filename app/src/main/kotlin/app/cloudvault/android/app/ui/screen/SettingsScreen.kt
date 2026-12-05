@@ -1,253 +1,311 @@
 package app.cloudvault.android.app.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.Api
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.filled.VpnKey
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
-import app.cloudvault.android.core.designsystem.component.NeonCard
-import app.cloudvault.android.core.designsystem.component.NeonFilledButton
-import app.cloudvault.android.core.designsystem.component.NeonIconButton
-import app.cloudvault.android.core.designsystem.component.NeonSection
-import app.cloudvault.android.core.designsystem.theme.ColorPalette
+import androidx.hilt.navigation.compose.hiltViewModel
+import app.cloudvault.android.app.ui.common.rememberCreateDocument
+import app.cloudvault.android.app.ui.components.formatBytes
+import app.cloudvault.android.app.viewmodel.SettingsViewModel
+import app.cloudvault.android.core.designsystem.component.VaultAvatar
+import app.cloudvault.android.core.designsystem.component.VaultBadge
+import app.cloudvault.android.core.designsystem.component.VaultGroup
+import app.cloudvault.android.core.designsystem.component.VaultListRow
+import app.cloudvault.android.core.designsystem.component.VaultSectionHeader
+import app.cloudvault.android.core.designsystem.component.VaultSeparator
+import app.cloudvault.android.core.designsystem.component.VaultToggleRow
+import app.cloudvault.android.core.designsystem.theme.Space
+import app.cloudvault.android.core.designsystem.theme.VaultColors
+import app.cloudvault.android.core.model.AuthorizationState
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Settings hub: account, storage, security, backup, about. */
 @Composable
 fun SettingsScreen(
-  onNavigateTo: (NavDestination) -> Unit,
-  onLogout: () -> Unit = {},
+  onEditCredentials: () -> Unit,
+  onOpenSecurity: () -> Unit,
+  onOpenTransfers: () -> Unit,
+  onLoggedOut: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-  Column(
-    modifier = Modifier
+  val auth by viewModel.authState.collectAsState()
+  val security by viewModel.security.collectAsState()
+  val usage by viewModel.storageUsage.collectAsState()
+  val itemCount by viewModel.itemCount.collectAsState()
+  val message by viewModel.message.collectAsState()
+
+  var confirmErase by remember { mutableStateOf(false) }
+
+  val exportLauncher = rememberCreateDocument(mimeType = "application/json") { uri ->
+    viewModel.export(uri.toString())
+  }
+
+  val user = (auth as? AuthorizationState.Ready)?.telegramUser
+  val accountName = listOfNotNull(user?.firstName, user?.lastName)
+    .joinToString(" ")
+    .ifBlank { "Local vault mode" }
+  val accountDetail = when (val state = auth) {
+    is AuthorizationState.Ready ->
+      listOfNotNull(state.telegramUser.username?.let { "@$it" }, state.telegramUser.phoneNumber)
+        .joinToString(" · ")
+        .ifBlank { "Telegram connected" }
+    AuthorizationState.MissingApiCredentials -> "Add Telegram API credentials to sync"
+    else -> state.javaClass.simpleName.replace("AuthorizationState", "")
+  }
+
+  LazyColumn(
+    modifier = modifier
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
+      .background(VaultColors.Canvas),
+    contentPadding = PaddingValues(Space.gutter, 14.dp, Space.gutter, 130.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    TopAppBar(
-      title = { Text("Settings") },
-      colors = TopAppBarDefaults.topAppBarColors(
-        containerColor = ColorPalette.Charcoal,
-      ),
-      navigationIcon = {
-        NeonIconButton(
-          onClick = { onNavigateTo(NavDestination.Home) },
-          icon = ArrowBackIcon,
-          contentDescription = "Back",
-        )
-      },
-    )
-
-    NeonSection(
-      title = "Account",
-      subtitle = "Telegram credentials and session.",
-    )
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        settingsRow(
-          icon = Icons.Default.Api,
-          title = "API Credentials",
-          subtitle = "Manage Telegram API ID and hash",
-          accent = ColorPalette.NeonCyan,
-          onClick = { onNavigateTo(NavDestination.Credentials) },
-        )
-        HorizontalDivider(
-          modifier = Modifier.padding(vertical = 12.dp),
-          color = ColorPalette.GridLine,
-        )
-        settingsRow(
-          icon = Icons.AutoMirrored.Filled.Login,
-          title = "Authorization",
-          subtitle = "Log in to Telegram and manage session",
-          accent = ColorPalette.NeonMagenta,
-          onClick = { onNavigateTo(NavDestination.Authorization) },
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    NeonSection(
-      title = "Security",
-      subtitle = "App lock and encryption.",
-    )
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        settingsRow(
-          icon = Icons.Default.Fingerprint,
-          title = "App Lock",
-          subtitle = "Biometric lock and auto-lock timeout",
-          accent = ColorPalette.NeonAmber,
-          onClick = { onNavigateTo(NavDestination.Security) },
-        )
-        HorizontalDivider(
-          modifier = Modifier.padding(vertical = 12.dp),
-          color = ColorPalette.GridLine,
-        )
-        settingsRow(
-          icon = Icons.Default.VpnKey,
-          title = "Encryption",
-          subtitle = "Android Keystore, AES-256-GCM, fresh IVs",
-          accent = ColorPalette.NeonCyan,
-          onClick = { onNavigateTo(NavDestination.Security) },
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    NeonSection(
-      title = "Data",
-      subtitle = "Export, restore, and erase local data.",
-    )
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        settingsRow(
-          icon = Icons.Default.UploadFile,
-          title = "Export / Restore",
-          subtitle = "Export or restore organizational index",
-          accent = ColorPalette.NeonMagenta,
-          onClick = { onNavigateTo(NavDestination.Backup) },
-        )
-        HorizontalDivider(
-          modifier = Modifier.padding(vertical = 12.dp),
-          color = ColorPalette.GridLine,
-        )
-        settingsRow(
-          icon = Icons.Default.Delete,
-          title = "Erase Local Data",
-          subtitle = "Clear all local databases and cached files",
-          accent = ColorPalette.NeonRed,
-          onClick = { /* erase data via ViewModel */ },
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    NeonCard(modifier = Modifier.fillMaxWidth()) {
-      Column(modifier = Modifier.padding(20.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "Version 1.0",
-            style = MaterialTheme.typography.bodyMedium,
-            color = ColorPalette.TextSecondary,
+    item(key = "account") {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(24.dp))
+          .background(
+            Brush.linearGradient(
+              listOf(VaultColors.SignalBlue.copy(alpha = 0.22f), VaultColors.Violet.copy(alpha = 0.18f)),
+            ),
           )
-          Spacer(modifier = Modifier.weight(1f))
-          Text(
-            text = "CloudVault — Telegram-backed storage",
-            style = MaterialTheme.typography.bodySmall,
-            color = ColorPalette.TextMuted,
+          .padding(18.dp),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          VaultAvatar(name = accountName, size = 54.dp, seed = accountName)
+          Spacer(Modifier.padding(7.dp))
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              accountName,
+              style = MaterialTheme.typography.titleMedium,
+              color = VaultColors.TextPrimary,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+              accountDetail,
+              style = MaterialTheme.typography.bodySmall,
+              color = VaultColors.TextSecondary,
+            )
+          }
+          VaultBadge(
+            text = if (auth is AuthorizationState.Ready) "Synced" else "Offline",
+            color = if (auth is AuthorizationState.Ready) VaultColors.Mint else VaultColors.Amber,
           )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          StatPill("Items", itemCount.toString(), Modifier.weight(1f))
+          StatPill("Size", formatBytes(usage), Modifier.weight(1f))
+          StatPill("Sources", "Live", Modifier.weight(1f))
         }
       }
     }
 
-    Spacer(modifier = Modifier.height(8.dp))
+    item(key = "storageHeader") {
+      VaultSectionHeader(title = "Storage & sync")
+    }
 
-    NeonFilledButton(
-      onClick = { onLogout() },
-      modifier = Modifier.fillMaxWidth(),
-      label = {
+    item(key = "storageGroup") {
+      VaultGroup {
+        VaultListRow(
+          icon = Icons.Filled.CloudSync,
+          title = "Transfer queue",
+          subtitle = "Live uploads and downloads",
+          onClick = onOpenTransfers,
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Key,
+          title = "Telegram API credentials",
+          subtitle = "Stored encrypted with Android Keystore",
+          onClick = onEditCredentials,
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Save,
+          title = "Export index",
+          subtitle = "Back up folders, tags and metadata as JSON",
+          onClick = { exportLauncher.launch("cloudvault-index-${System.currentTimeMillis()}.json") },
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Storage,
+          title = "Vault usage",
+          subtitle = "${formatBytes(usage)} across $itemCount items",
+          iconTint = VaultColors.Mint,
+        )
+      }
+    }
+
+    item(key = "securityHeader") { VaultSectionHeader(title = "Security") }
+
+    item(key = "securityGroup") {
+      VaultGroup {
+        VaultToggleRow(
+          icon = Icons.Filled.Fingerprint,
+          title = "Biometric app lock",
+          subtitle = if (security.hasCredentials) {
+            "Ask for fingerprint or face on launch"
+          } else {
+            "Available after Telegram is connected"
+          },
+          checked = security.biometricEnabled,
+          enabled = security.hasCredentials,
+          onCheckedChange = viewModel::setBiometricEnabled,
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.AdminPanelSettings,
+          title = "Security center",
+          subtitle = "Session, local encryption, data controls",
+          onClick = onOpenSecurity,
+        )
+      }
+    }
+
+    item(key = "aboutHeader") { VaultSectionHeader(title = "About") }
+
+    item(key = "aboutGroup") {
+      VaultGroup {
+        VaultListRow(
+          icon = Icons.Filled.Info,
+          title = "CloudVault",
+          subtitle = "Version 1.0.0 · TDLib 1.8.63",
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Movie,
+          title = "Design language",
+          subtitle = "Media vault, channel organization, offline-first",
+          iconTint = VaultColors.Violet,
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Link,
+          title = "Telegram API",
+          subtitle = "my.telegram.org/apps",
+          iconTint = VaultColors.SignalBlue,
+          onClick = onEditCredentials,
+        )
+      }
+    }
+
+    item(key = "dangerHeader") { VaultSectionHeader(title = "Account") }
+
+    item(key = "dangerGroup") {
+      VaultGroup {
+        VaultListRow(
+          icon = Icons.Filled.Logout,
+          title = "Log out of Telegram",
+          subtitle = "Keeps local vault files and index",
+          onClick = {
+            viewModel.logout()
+            onLoggedOut()
+          },
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.DeleteForever,
+          title = "Erase all local data",
+          subtitle = "Removes session, index, staged files and credentials",
+          iconTint = MaterialTheme.colorScheme.error,
+          onClick = { confirmErase = true },
+        )
+      }
+    }
+
+    if (message != null) {
+      item(key = "message") {
+        Column {
+          Text(
+            message.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = VaultColors.TextSecondary,
+          )
+          TextButton(onClick = viewModel::clearMessage) { Text("Dismiss") }
+        }
+      }
+    }
+  }
+
+  if (confirmErase) {
+    AlertDialog(
+      onDismissRequest = { confirmErase = false },
+      title = { Text("Erase local data?") },
+      text = {
         Text(
-          text = "Log Out",
-          style = MaterialTheme.typography.labelLarge,
+          "This deletes the encrypted index, staged files, TDLib session and stored API credentials from this device. Messages in Telegram are not deleted.",
         )
       },
-      accent = ColorPalette.NeonRed,
+      confirmButton = {
+        TextButton(
+          onClick = {
+            viewModel.eraseLocalData()
+            confirmErase = false
+          },
+        ) { Text("Erase") }
+      },
+      dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
     )
   }
 }
 
 @Composable
-private fun settingsRow(
-  icon: ImageVector,
-  title: String,
-  subtitle: String,
-  accent: Color,
-  onClick: () -> Unit,
-) {
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .clickable(onClick = onClick)
-      .padding(vertical = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
+private fun StatPill(label: String, value: String, modifier: Modifier = Modifier) {
+  Column(
+    modifier = modifier
+      .clip(RoundedCornerShape(16.dp))
+      .background(Color.Black.copy(alpha = 0.22f))
+      .padding(vertical = 12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Box(
-      modifier = Modifier
-        .size(32.dp)
-        .background(accent.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = accent,
-        modifier = Modifier.size(18.dp),
-      )
-    }
-    Spacer(modifier = Modifier.width(16.dp))
-    Column(modifier = Modifier.weight(1f)) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.bodyMedium,
-        color = ColorPalette.TextPrimary,
-        fontWeight = FontWeight.Medium,
-      )
-      Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodySmall,
-        color = ColorPalette.TextSecondary,
-      )
-    }
-    Spacer(modifier = Modifier.width(8.dp))
-    Icon(
-      imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-      contentDescription = null,
-      tint = ColorPalette.TextMuted,
-      modifier = Modifier.size(20.dp),
+    Text(
+      value,
+      style = MaterialTheme.typography.titleMedium,
+      color = VaultColors.TextPrimary,
+      fontWeight = FontWeight.Bold,
     )
+    Spacer(Modifier.height(2.dp))
+    Text(label, style = MaterialTheme.typography.labelSmall, color = VaultColors.TextMuted)
   }
 }

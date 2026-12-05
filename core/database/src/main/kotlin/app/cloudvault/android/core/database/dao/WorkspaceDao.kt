@@ -1,10 +1,10 @@
 package app.cloudvault.android.core.database.dao
 
-import app.cloudvault.android.core.database.entity.WorkspaceEntity
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.Query
 import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import app.cloudvault.android.core.database.entity.WorkspaceEntity
 
 @Dao
 interface WorkspaceDao {
@@ -17,4 +17,7 @@ interface WorkspaceDao {
 
   @Query("SELECT * FROM workspace LIMIT 1")
   suspend fun currentWorkspace(): WorkspaceEntity?
+
+  @Query("DELETE FROM workspace")
+  suspend fun deleteAll()
 }

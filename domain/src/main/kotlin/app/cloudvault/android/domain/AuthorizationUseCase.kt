@@ -16,11 +16,26 @@ interface AuthorizationUseCase {
   /** Submit API credentials to begin authorization. */
   suspend fun setCredentials(credentials: ApiCredentials)
 
+  /** Load encrypted stored credentials if present. */
+  suspend fun loadStoredCredentials(): ApiCredentials?
+
+  /** Clear stored API credentials. */
+  suspend fun clearStoredCredentials()
+
   /** Initialize TDLib and begin the authorization flow. */
   suspend fun initialize()
 
   /** Submit TDLib parameters (only after waitTdlibParameters). */
   suspend fun submitTdLibParameters(credentials: ApiCredentials)
+
+  /** Submit phone number to request a login code. */
+  suspend fun submitPhoneNumber(phoneNumber: String)
+
+  /** Submit email address when Telegram requests email login setup. */
+  suspend fun submitEmailAddress(emailAddress: String)
+
+  /** Submit email verification code. */
+  suspend fun checkEmailCode(code: String)
 
   /** Submit a login code. */
   suspend fun checkAuthenticationCode(code: String)
@@ -33,6 +48,9 @@ interface AuthorizationUseCase {
 
   /** Log out and close the TDLib client. */
   suspend fun logout()
+
+  /** Erase all local databases, cache, and stored credentials. */
+  suspend fun eraseAllLocalData()
 
   /** Close the TDLib client. */
   suspend fun close()

@@ -1,23 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item
-    android:top="24dp"
-    android:left="24dp"
-    android:right="24dp"
-    android:bottom="24dp">
-    <shape android:shape="rectangle">
-      <solid android:color="#00F3FF" />
-      <corners android:radius="16dp" />
-    </shape>
-  </item>
-  <item
-    android:top="32dp"
-    android:left="32dp"
-    android:right="32dp"
-    android:bottom="32dp">
-    <shape android:shape="rectangle">
-      <solid android:color="#050A0F" />
-      <corners android:radius="10dp" />
-    </shape>
-  </item>
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp"
+  android:height="108dp"
+  android:viewportWidth="108"
+  android:viewportHeight="108">
+
+  <!-- Rounded vault square -->
+  <path
+    android:fillColor="#2AABEE"
+    android:pathData="M34,32h40a10,10 0 0 1 10,10v24a10,10 0 0 1 -10,10h-40a10,10 0 0 1 -10,-10v-24a10,10 0 0 1 10,-10z" />
+  <!-- Play triangle cut-out -->
+  <path
+    android:fillColor="#0E0E10"
+    android:pathData="M48,44 L66,54 L48,64 Z" />
+  <!-- Signal arc (channel tail) -->
+  <path
+    android:fillColor="#8B7BF7"
+    android:pathData="M70,68h10a14,14 0 0 0 0,-28h-6v6h6a8,8 0 0 1 0,16h-10z" />
+</vector>

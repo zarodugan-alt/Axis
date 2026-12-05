@@ -3,65 +3,83 @@ package app.cloudvault.android.data.repository
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.database.dao.SourceSyncCursorDao
 import app.cloudvault.android.core.database.dao.StorageSourceDao
+import app.cloudvault.android.core.database.dao.WorkspaceDao
 import app.cloudvault.android.core.database.entity.StorageSourceEntity
 import app.cloudvault.android.core.model.SourceKind
 import app.cloudvault.android.core.model.StorageSource
 import app.cloudvault.android.core.model.SyncMode
 import app.cloudvault.android.data.gateway.TdLibClientGateway
+import app.cloudvault.android.data.source.ChannelIdentifierParser
+import app.cloudvault.android.data.sync.SourceSyncEngine
+import app.cloudvault.android.data.vault.LocalVault
 import app.cloudvault.android.domain.SourceIdentifier
 import app.cloudvault.android.domain.SourceUseCase
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import org.drinkless.tdlib.TdApi
 import java.util.UUID
 
 /**
- * Real implementation of [SourceUseCase]. Persists sources to Room and drives
- * TDLib chat resolution/creation via [TdLibClientGateway].
+ * Real implementation of [SourceUseCase]. Persists sources to Room, streams
+ * reactive updates via Room Flows, and drives TDLib chat resolution/creation
+ * and [SourceSyncEngine] indexing.
  */
 class SourceRepository(
   private val sourceDao: StorageSourceDao,
   @Suppress("unused") private val syncCursorDao: SourceSyncCursorDao,
+  private val workspaceDao: WorkspaceDao,
+  private val syncEngine: SourceSyncEngine,
   @Suppress("unused") private val db: AppDatabase,
 ) : SourceUseCase {
 
-  override fun sources(): Flow<List<StorageSource>> = flow {
-    emit(sourceDao.findByWorkspace("workspace-1").map(::toDomain))
+  override fun sources(): Flow<List<StorageSource>> =
+    sourceDao.observeByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toDomain) }
+
+  override fun source(sourceId: String): Flow<StorageSource?> =
+    sourceDao.observeById(sourceId).map { entity -> entity?.let(::toDomain) }
+
+  private suspend fun ensureWorkspaceExists() {
+    LocalVault.ensure(workspaceDao, sourceDao)
   }
 
   override suspend fun createStorageSource(title: String, description: String?): StorageSource {
+    ensureWorkspaceExists()
+    val trimmedTitle = title.trim()
+    require(trimmedTitle.isNotEmpty()) { "Channel title cannot be empty" }
+
     val chat = TdLibClientGateway
       .getInstance()
       .execute(
         TdApi.CreateNewSupergroupChat(
-          title,
+          trimmedTitle,
           false,
           true,
-          description ?: "",
+          description?.trim().orEmpty(),
           null,
           0,
           false,
         ),
       )
     val now = System.currentTimeMillis()
-    val chatTitle = chat.title ?: title
+    val chatTitle = chat.title?.takeIf { it.isNotBlank() } ?: trimmedTitle
+    val existing = sourceDao.findByChat(LocalVault.WORKSPACE_ID, chat.id)
     val source = StorageSource(
-      id = UUID.randomUUID().toString(),
-      workspaceId = "workspace-1",
+      id = existing?.localSourceId ?: UUID.randomUUID().toString(),
+      workspaceId = LocalVault.WORKSPACE_ID,
       telegramChatId = chat.id,
       title = chatTitle,
       normalizedTitle = chatTitle.lowercase(),
       kind = SourceKind.OwnedStorage,
       username = null,
-      description = description,
+      description = description?.trim()?.takeIf { it.isNotBlank() },
       photoFileId = chat.photo?.big?.id?.toLong(),
       isConnected = true,
       isWritable = true,
       hasProtectedContent = chat.hasProtectedContent,
-      syncMode = SyncMode.INCREMENTAL_ONLY,
-      lastSuccessfulSync = null,
+      syncMode = SyncMode.FULL_HISTORY,
+      lastSuccessfulSync = now,
       lastError = null,
-      createdAt = now,
+      createdAt = existing?.createdAt ?: now,
       updatedAt = now,
     )
     sourceDao.insert(toEntity(source))
@@ -69,6 +87,7 @@ class SourceRepository(
   }
 
   override suspend fun connectSource(identifier: String): StorageSource {
+    ensureWorkspaceExists()
     val parsed = validateIdentifier(identifier)
     val gateway = TdLibClientGateway.getInstance()
     val now = System.currentTimeMillis()
@@ -76,24 +95,26 @@ class SourceRepository(
     val source = when (parsed) {
       is SourceIdentifier.Username -> {
         val chat = gateway.execute(TdApi.SearchPublicChat(parsed.username))
-        val chatTitle = chat.title ?: parsed.username
+        val existing = sourceDao.findByChat(LocalVault.WORKSPACE_ID, chat.id)
+        val chatTitle = chat.title?.takeIf { it.isNotBlank() } ?: parsed.username
+        val canSendDocs = chat.permissions?.canSendDocuments == true
         StorageSource(
-          id = UUID.randomUUID().toString(),
-          workspaceId = "workspace-1",
+          id = existing?.localSourceId ?: UUID.randomUUID().toString(),
+          workspaceId = LocalVault.WORKSPACE_ID,
           telegramChatId = chat.id,
           title = chatTitle,
           normalizedTitle = chatTitle.lowercase(),
           kind = SourceKind.ExternalSource,
           username = parsed.username,
-          description = null,
+          description = existing?.description,
           photoFileId = chat.photo?.big?.id?.toLong(),
           isConnected = true,
-          isWritable = false,
+          isWritable = canSendDocs,
           hasProtectedContent = chat.hasProtectedContent,
-          syncMode = SyncMode.INCREMENTAL_ONLY,
+          syncMode = SyncMode.FULL_HISTORY,
           lastSuccessfulSync = null,
           lastError = null,
-          createdAt = now,
+          createdAt = existing?.createdAt ?: now,
           updatedAt = now,
         )
       }
@@ -110,40 +131,56 @@ class SourceRepository(
           }
         }
         val chat = gateway.execute(TdApi.GetChat(chatId))
-        val chatTitle = chat.title ?: info.title ?: "Connected Channel"
+        val existing = sourceDao.findByChat(LocalVault.WORKSPACE_ID, chat.id)
+        val chatTitle = chat.title?.takeIf { it.isNotBlank() } ?: info.title ?: "Connected Channel"
         StorageSource(
-          id = UUID.randomUUID().toString(),
-          workspaceId = "workspace-1",
+          id = existing?.localSourceId ?: UUID.randomUUID().toString(),
+          workspaceId = LocalVault.WORKSPACE_ID,
           telegramChatId = chat.id,
           title = chatTitle,
           normalizedTitle = chatTitle.lowercase(),
           kind = SourceKind.ExternalSource,
           username = null,
-          description = info.description?.takeIf { it.isNotBlank() },
+          description = info.description?.takeIf { it.isNotBlank() } ?: existing?.description,
           photoFileId = chat.photo?.big?.id?.toLong() ?: info.photo?.big?.id?.toLong(),
           isConnected = true,
           isWritable = false,
           hasProtectedContent = chat.hasProtectedContent,
-          syncMode = SyncMode.INCREMENTAL_ONLY,
+          syncMode = SyncMode.FULL_HISTORY,
           lastSuccessfulSync = null,
           lastError = null,
-          createdAt = now,
+          createdAt = existing?.createdAt ?: now,
           updatedAt = now,
         )
       }
-      SourceIdentifier.Invalid -> throw IllegalArgumentException("Invalid channel identifier")
+      SourceIdentifier.Invalid -> throw IllegalArgumentException("Invalid channel username or invite link")
     }
     sourceDao.insert(toEntity(source))
+    syncEngine.backfillSource(source.id)
     return source
   }
 
   override suspend fun setSyncMode(sourceId: String, mode: SyncMode) {
     val existing = sourceDao.findById(sourceId) ?: return
     sourceDao.insert(existing.copy(syncMode = mode.name, updatedAt = System.currentTimeMillis()))
+    if (mode == SyncMode.FULL_HISTORY) {
+      syncEngine.backfillSource(sourceId)
+    } else if (mode == SyncMode.INCREMENTAL_ONLY) {
+      syncEngine.syncSource(sourceId)
+    }
   }
 
   override suspend fun indexSource(sourceId: String) {
-    // Incremental sync via getChatHistory, driven by SourceSyncEngine.
+    val existing = sourceDao.findById(sourceId) ?: return
+    if (existing.syncMode == SyncMode.FULL_HISTORY.name) {
+      syncEngine.backfillSource(sourceId)
+    } else {
+      syncEngine.syncSource(sourceId)
+    }
+  }
+
+  override suspend fun backfillSource(sourceId: String) {
+    syncEngine.backfillSource(sourceId)
   }
 
   override suspend fun disconnectSource(sourceId: String) {
@@ -151,22 +188,8 @@ class SourceRepository(
     sourceDao.insert(existing.copy(isConnected = false, updatedAt = System.currentTimeMillis()))
   }
 
-  override fun validateIdentifier(identifier: String): SourceIdentifier {
-    val trimmed = identifier.trim()
-    if (trimmed.isEmpty()) return SourceIdentifier.Invalid
-    return when {
-      trimmed.startsWith("+") ||
-        trimmed.startsWith("https://t.me/+") ||
-        trimmed.startsWith("t.me/+") ||
-        trimmed.startsWith("https://t.me/joinchat/") ->
-        SourceIdentifier.InviteLink(trimmed)
-      trimmed.startsWith("https://t.me/") || trimmed.startsWith("t.me/") -> {
-        val handle = trimmed.substringAfterLast('/').trim().removePrefix("@")
-        if (handle.isEmpty()) SourceIdentifier.Invalid else SourceIdentifier.Username(handle)
-      }
-      else -> SourceIdentifier.Username(trimmed.removePrefix("@"))
-    }
-  }
+  override fun validateIdentifier(identifier: String): SourceIdentifier =
+    ChannelIdentifierParser.parse(identifier)
 
   private fun toDomain(entity: StorageSourceEntity): StorageSource = StorageSource(
     id = entity.localSourceId,

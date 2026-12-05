@@ -12,6 +12,8 @@ import app.cloudvault.android.core.database.entity.StorageSourceEntity
 import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.telegram.TdApiMappers
+import app.cloudvault.android.data.gateway.TdLibClientGateway
+import app.cloudvault.android.data.vault.LocalVault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19,12 +21,7 @@ import org.drinkless.tdlib.TdApi
 import java.util.UUID
 
 /**
- * Drives paginated, resumable history indexing for connected sources.
- *
- * Incremental sync consumes updateNewMessage and reconciles from persisted
- * cursors. Historical backfill pages backward with a persisted cursor, saving
- * each batch + cursor in one Room transaction. All upserts are idempotent on
- * Telegram chat/message identity.
+ * Drives paginated, resumable history indexing and live message updates for connected sources.
  */
 class SourceSyncEngine(
   private val scope: CoroutineScope,
@@ -33,13 +30,47 @@ class SourceSyncEngine(
   private val cursorDao: SourceSyncCursorDao,
   private val itemDao: CloudItemDao,
   private val mappers: TdApiMappers,
+  private val gateway: TdLibClientGateway = TdLibClientGateway.getInstance(),
 ) {
+
+  init {
+    scope.launch(AppDispatchers.io) {
+      gateway.updates.collect { update ->
+        when (update) {
+          is TdApi.UpdateNewMessage -> {
+            val msg = update.message ?: return@collect
+            val src = sourceDao.findByChat(LocalVault.WORKSPACE_ID, msg.chatId)
+            if (src != null && src.isConnected) {
+              handleNewMessage(msg, src.localSourceId)
+            }
+          }
+          is TdApi.UpdateMessageEdited -> {
+            val src = sourceDao.findByChat(LocalVault.WORKSPACE_ID, update.chatId)
+            if (src != null && src.isConnected) {
+              runCatching {
+                val msg = gateway.execute(TdApi.GetMessage(update.chatId, update.messageId))
+                handleMessageEdited(msg, src.localSourceId)
+              }
+            }
+          }
+          is TdApi.UpdateDeleteMessages -> {
+            if (update.isPermanent) {
+              val ids = update.messageIds?.toList().orEmpty()
+              if (ids.isNotEmpty()) {
+                handleMessagesDeleted(update.chatId, ids)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   /** Start incremental sync for a source (idempotent, cancelable). */
   fun syncSource(sourceId: String) {
-    scope.launch {
-      withContext(AppDispatchers.io) {
-        val source = sourceDao.findById(sourceId) ?: return@withContext
+    scope.launch(AppDispatchers.io) {
+      runCatching {
+        val source = sourceDao.findById(sourceId) ?: return@launch
         val cursor = cursorDao.findBySource(sourceId)
           ?: SourceSyncCursorEntity(
             sourceId = sourceId,
@@ -54,15 +85,18 @@ class SourceSyncEngine(
             updatedAt = System.currentTimeMillis(),
           )
         indexPage(source, cursor, fromMessageId = 0L, offset = 0, limit = 100)
+        sourceDao.updateSyncInfo(sourceId, System.currentTimeMillis(), null)
+      }.onFailure { err ->
+        sourceDao.updateSyncInfo(sourceId, System.currentTimeMillis(), err.message?.take(120))
       }
     }
   }
 
   /** Backfill historical messages for a source, one page at a time. */
   fun backfillSource(sourceId: String) {
-    scope.launch {
-      withContext(AppDispatchers.io) {
-        val source = sourceDao.findById(sourceId) ?: return@withContext
+    scope.launch(AppDispatchers.io) {
+      runCatching {
+        val source = sourceDao.findById(sourceId) ?: return@launch
         var cursor = cursorDao.findBySource(sourceId)
           ?: SourceSyncCursorEntity(
             sourceId = sourceId,
@@ -78,32 +112,28 @@ class SourceSyncEngine(
           )
         var fromMessageId = cursor.historicalBackfillCursor ?: 0L
         val limit = 100
-        while (!cursor.backfillComplete) {
+        var pagesFetched = 0
+        while (!cursor.backfillComplete && pagesFetched < 25) {
+          pagesFetched++
           val page = fetchHistoryPage(source.telegramChatId, fromMessageId, 0, limit)
           if (page.isEmpty()) {
             cursor = cursor.copy(backfillComplete = true, updatedAt = System.currentTimeMillis())
+            cursorDao.insert(cursor)
             break
           }
           val now = System.currentTimeMillis()
-          val entities = page.mapNotNull { msg ->
-            mappers.toCloudItem(
-              message = msg,
-              localId = UUID.randomUUID().toString(),
-              workspaceId = source.workspaceId,
-              sourceId = sourceId,
-              now = now,
-            )?.let(::toEntity)
-          }
+          val entities = mapMessagesPreservingLocalIds(page, source.workspaceId, sourceId, now)
           db.withTransaction {
             itemDao.insertAll(entities)
             cursor = cursor.copy(
               historicalBackfillCursor = page.last().id,
+              oldestIndexedMessageId = page.last().id,
               lastSuccessfulBatch = now,
               updatedAt = now,
             )
             cursorDao.insert(cursor)
           }
-          if (page.size < limit) {
+          if (page.size < 10) {
             cursor = cursor.copy(backfillComplete = true, updatedAt = System.currentTimeMillis())
             cursorDao.insert(cursor)
             break
@@ -111,6 +141,8 @@ class SourceSyncEngine(
           fromMessageId = page.last().id
         }
         sourceDao.updateSyncInfo(sourceId, System.currentTimeMillis(), null)
+      }.onFailure { err ->
+        sourceDao.updateSyncInfo(sourceId, System.currentTimeMillis(), err.message?.take(120))
       }
     }
   }
@@ -125,15 +157,7 @@ class SourceSyncEngine(
     val page = fetchHistoryPage(source.telegramChatId, fromMessageId, offset, limit)
     if (page.isEmpty()) return
     val now = System.currentTimeMillis()
-    val entities = page.mapNotNull { msg ->
-      mappers.toCloudItem(
-        message = msg,
-        localId = UUID.randomUUID().toString(),
-        workspaceId = source.workspaceId,
-        sourceId = source.localSourceId,
-        now = now,
-      )?.let(::toEntity)
-    }
+    val entities = mapMessagesPreservingLocalIds(page, source.workspaceId, source.localSourceId, now)
     db.withTransaction {
       itemDao.insertAll(entities)
       cursorDao.insert(
@@ -147,28 +171,75 @@ class SourceSyncEngine(
     }
   }
 
-  @Suppress("UNUSED_PARAMETER")
+  private suspend fun mapMessagesPreservingLocalIds(
+    messages: List<TdApi.Message>,
+    workspaceId: String,
+    sourceId: String,
+    now: Long,
+  ): List<CloudItemEntity> {
+    val out = ArrayList<CloudItemEntity>(messages.size)
+    for (msg in messages) {
+      val existing = itemDao.findByTelegramIdentity(msg.chatId, msg.id)
+      val localId = existing?.localItemId ?: UUID.randomUUID().toString()
+      val mapped = mappers.toCloudItem(
+        message = msg,
+        localId = localId,
+        workspaceId = workspaceId,
+        sourceId = sourceId,
+        now = now,
+      ) ?: continue
+      out.add(
+        toEntity(mapped).copy(
+          localFilePath = existing?.localFilePath,
+          sha256 = existing?.sha256 ?: mapped.sha256,
+          createdAt = existing?.createdAt ?: now,
+        ),
+      )
+    }
+    return out
+  }
+
   private suspend fun fetchHistoryPage(
     chatId: Long,
     fromMessageId: Long,
     offset: Int,
     limit: Int,
   ): List<TdApi.Message> {
-    return emptyList()
+    return runCatching {
+      gateway.execute(TdApi.OpenChat(chatId))
+      val firstBatch = gateway.execute(TdApi.GetChatHistory(chatId, fromMessageId, offset, limit, false))
+      val list = firstBatch.messages?.filterNotNull().orEmpty()
+      if (list.size <= 1 && fromMessageId == 0L) {
+        val anchor = list.firstOrNull()?.id ?: 0L
+        val secondBatch = gateway.execute(TdApi.GetChatHistory(chatId, anchor, 0, limit, false))
+        (list + secondBatch.messages?.filterNotNull().orEmpty()).distinctBy { it.id }
+      } else {
+        list
+      }
+    }.getOrDefault(emptyList())
   }
 
   /** Handle an updateNewMessage for incremental sync. */
   suspend fun handleNewMessage(message: TdApi.Message, sourceId: String) {
     withContext(AppDispatchers.io) {
+      val existing = itemDao.findByTelegramIdentity(message.chatId, message.id)
       val now = System.currentTimeMillis()
       val item = mappers.toCloudItem(
         message = message,
-        localId = UUID.randomUUID().toString(),
-        workspaceId = "workspace-1",
+        localId = existing?.localItemId ?: UUID.randomUUID().toString(),
+        workspaceId = existing?.workspaceId ?: LocalVault.WORKSPACE_ID,
         sourceId = sourceId,
         now = now,
       ) ?: return@withContext
-      db.withTransaction { itemDao.insert(toEntity(item)) }
+      db.withTransaction {
+        itemDao.insert(
+          toEntity(item).copy(
+            localFilePath = existing?.localFilePath,
+            sha256 = existing?.sha256 ?: item.sha256,
+            createdAt = existing?.createdAt ?: now,
+          ),
+        )
+      }
     }
   }
 

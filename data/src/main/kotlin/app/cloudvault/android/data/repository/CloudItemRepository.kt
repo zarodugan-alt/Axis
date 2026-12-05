@@ -8,43 +8,82 @@ import app.cloudvault.android.core.database.dao.TagDao
 import app.cloudvault.android.core.database.entity.CloudItemEntity
 import app.cloudvault.android.core.database.entity.FolderItemEntity
 import app.cloudvault.android.core.database.entity.ItemTagEntity
+import app.cloudvault.android.core.database.entity.TagEntity
 import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.model.MediaType
+import app.cloudvault.android.core.model.Tag
+import app.cloudvault.android.data.vault.LocalVault
 import app.cloudvault.android.domain.CloudItemUseCase
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 /**
- * Repository for indexed cloud items. Upserts are idempotent based on Telegram
- * chat/message identity; edits refresh captions/files while preserving folder
- * and tag membership.
+ * Repository for indexed cloud items, folders, and tags. Streams reactive Room
+ * Flows so every screen updates immediately on sync, upload, download, or tag edits.
  */
 class CloudItemRepository(
   private val cloudItemDao: CloudItemDao,
   private val folderItemDao: FolderItemDao,
-  @Suppress("unused") private val tagDao: TagDao,
+  private val tagDao: TagDao,
   private val itemTagDao: ItemTagDao,
   @Suppress("unused") private val db: AppDatabase,
 ) : CloudItemUseCase {
 
-  override fun sourceItems(sourceId: String): Flow<List<CloudItem>> = flow {
-    emit(cloudItemDao.findBySource(sourceId).map(::toDomain))
-  }
+  override fun allItems(): Flow<List<CloudItem>> =
+    cloudItemDao.observeByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toDomain) }
 
-  override fun folderItems(folderId: String): Flow<List<CloudItem>> = flow {
-    val memberships = folderItemDao.findByFolder(folderId)
-    val items = memberships.mapNotNull { m -> cloudItemDao.findById(m.itemId)?.let(::toDomain) }
-    emit(items)
-  }
+  override fun sourceItems(sourceId: String): Flow<List<CloudItem>> =
+    cloudItemDao.observeBySource(sourceId).map { list -> list.map(::toDomain) }
 
-  override fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>> = flow {
-    val results = cloudItemDao.search(query, mediaType?.name, 50, 0)
-    emit(results.map(::toDomain))
-  }
+  override fun folderItems(folderId: String): Flow<List<CloudItem>> =
+    cloudItemDao.observeByFolder(folderId).map { list -> list.map(::toDomain) }
 
-  override fun item(itemId: String): Flow<CloudItem?> = flow {
-    emit(cloudItemDao.findById(itemId)?.let(::toDomain))
+  override fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>> =
+    cloudItemDao.observeSearch(query.trim(), mediaType?.name, 200).map { list -> list.map(::toDomain) }
+
+  override fun item(itemId: String): Flow<CloudItem?> =
+    cloudItemDao.observeById(itemId).map { entity -> entity?.let(::toDomain) }
+
+  override fun itemFolderIds(itemId: String): Flow<Set<String>> =
+    folderItemDao.observeByItem(itemId).map { list -> list.map { it.folderId }.toSet() }
+
+  override fun itemTags(itemId: String): Flow<List<Tag>> =
+    combine(
+      itemTagDao.observeTagsForItem(itemId),
+      tagDao.observeByWorkspace(LocalVault.WORKSPACE_ID),
+    ) { itemTags, allTags ->
+      val tagIds = itemTags.map { it.tagId }.toSet()
+      allTags.filter { it.localTagId in tagIds }.map(::toTagDomain)
+    }
+
+  override fun allTags(): Flow<List<Tag>> =
+    tagDao.observeByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toTagDomain) }
+
+  override suspend fun createAndAssignTag(itemId: String, name: String, color: String?): Tag {
+    val trimmed = name.trim().removePrefix("#")
+    require(trimmed.isNotEmpty()) { "Tag name must not be empty" }
+    val normalized = trimmed.lowercase()
+    val existing = tagDao.findByWorkspace(LocalVault.WORKSPACE_ID).firstOrNull { it.normalizedName == normalized }
+    val tagEntity = existing ?: TagEntity(
+      localTagId = UUID.randomUUID().toString(),
+      workspaceId = LocalVault.WORKSPACE_ID,
+      name = trimmed,
+      normalizedName = normalized,
+      color = color,
+      createdAt = System.currentTimeMillis(),
+    ).also { tagDao.insert(it) }
+
+    itemTagDao.insert(
+      ItemTagEntity(
+        itemId = itemId,
+        tagId = tagEntity.localTagId,
+        addedAt = System.currentTimeMillis(),
+      ),
+    )
+    return toTagDomain(tagEntity)
   }
 
   override suspend fun setAvailability(itemId: String, availability: ItemAvailability) {
@@ -78,6 +117,15 @@ class CloudItemRepository(
       itemTagDao.remove(itemId, tagId)
     }
   }
+
+  private fun toTagDomain(entity: TagEntity): Tag = Tag(
+    id = entity.localTagId,
+    workspaceId = entity.workspaceId,
+    name = entity.name,
+    normalizedName = entity.normalizedName,
+    color = entity.color,
+    createdAt = entity.createdAt,
+  )
 
   private fun toDomain(entity: CloudItemEntity): CloudItem = CloudItem(
     id = entity.localItemId,

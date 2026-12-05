@@ -9,176 +9,201 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Api
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.NeonButton
-import app.cloudvault.android.core.designsystem.component.NeonCard
-import app.cloudvault.android.core.designsystem.component.NeonFilledButton
-import app.cloudvault.android.core.designsystem.component.NeonTextField
-import app.cloudvault.android.core.designsystem.theme.ColorPalette
+import androidx.hilt.navigation.compose.hiltViewModel
+import app.cloudvault.android.app.ui.common.rememberLinkOpener
+import app.cloudvault.android.app.viewmodel.AuthViewModel
+import app.cloudvault.android.core.designsystem.component.VaultBadge
+import app.cloudvault.android.core.designsystem.component.VaultBanner
+import app.cloudvault.android.core.designsystem.component.VaultButton
+import app.cloudvault.android.core.designsystem.component.VaultCard
+import app.cloudvault.android.core.designsystem.component.VaultTextField
+import app.cloudvault.android.core.designsystem.theme.Space
+import app.cloudvault.android.core.designsystem.theme.VaultColors
 
+/**
+ * BYOK credential entry. Saves to the Keystore-encrypted store and immediately
+ * begins TDLib authorization — no fake progress, no local-only "step" state.
+ */
 @Composable
 fun CredentialSetupScreen(
-  @Suppress("UNUSED_PARAMETER") onNavigateTo: (NavDestination) -> Unit,
+  onBack: () -> Unit,
   onCredentialsSaved: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: AuthViewModel = hiltViewModel(),
 ) {
   var apiId by remember { mutableStateOf("") }
   var apiHash by remember { mutableStateOf("") }
-  var showHash by remember { mutableStateOf(false) }
-  val isValid = apiId.filter { it.isDigit() }.toLongOrNull()?.let { it in 1L..2_147_483_647L } == true &&
-    apiHash.isNotBlank()
+  var revealHash by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf<String?>(null) }
+  val busy by viewModel.busy.collectAsState()
+  val maskedHash by viewModel.maskedHash.collectAsState()
+  val openLink = rememberLinkOpener()
+
+  val canSave = apiId.trim().toLongOrNull() != null && apiHash.trim().isNotEmpty() && !busy
 
   Column(
-    modifier = Modifier.fillMaxSize().padding(24.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
+    modifier = modifier
+      .fillMaxSize()
+      .background(VaultColors.Canvas)
+      .verticalScroll(rememberScrollState())
+      .imePadding()
+      .padding(horizontal = Space.gutter),
   ) {
-    Box(
-      modifier = Modifier
-        .size(64.dp)
-        .background(
-          ColorPalette.NeonCyan,
-          shape = RoundedCornerShape(16.dp),
-        ),
-      contentAlignment = Alignment.Center,
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-        imageVector = Icons.Default.Api,
-        contentDescription = null,
-        tint = Color.Black,
-        modifier = Modifier.size(32.dp),
-      )
+      IconButton(onClick = onBack) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = VaultColors.TextPrimary)
+      }
+      Spacer(Modifier.weight(1f))
+      VaultBadge(text = "Encrypted", color = VaultColors.Mint)
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
-
+    Spacer(Modifier.height(8.dp))
+    Box(
+      modifier = Modifier
+        .size(58.dp)
+        .clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(VaultColors.SignalBlue, VaultColors.Violet))),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(Icons.Filled.Shield, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
+    }
+    Spacer(Modifier.height(18.dp))
     Text(
-      text = "API Credentials",
-      style = MaterialTheme.typography.displayMedium,
-      color = ColorPalette.TextPrimary,
-      fontWeight = FontWeight.Bold,
+      "Connect Telegram",
+      style = MaterialTheme.typography.headlineMedium,
+      color = VaultColors.TextPrimary,
     )
-
-    Spacer(modifier = Modifier.height(8.dp))
-
+    Spacer(Modifier.height(6.dp))
     Text(
-      text = "Enter your Telegram API ID and API hash. Credentials are encrypted at rest with Android Keystore — never sent to any server.",
+      "CloudVault stores your media in channels you control. Register an app at my.telegram.org to get your API ID and hash.",
       style = MaterialTheme.typography.bodyMedium,
-      color = ColorPalette.TextSecondary,
-      textAlign = TextAlign.Center,
+      color = VaultColors.TextSecondary,
+    )
+    Spacer(Modifier.height(10.dp))
+    TextButton(onClick = { openLink("https://my.telegram.org/apps") }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+      Text("Open my.telegram.org/apps", color = VaultColors.SignalBlue, style = MaterialTheme.typography.labelLarge)
+    }
+
+    Spacer(Modifier.height(18.dp))
+
+    VaultTextField(
+      value = apiId,
+      onValueChange = { apiId = it.filter { ch -> ch.isDigit() }.take(12) },
+      label = "API ID",
+      placeholder = "1234567",
+      modifier = Modifier.testTag("apiIdField"),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+    )
+    Spacer(Modifier.height(12.dp))
+    VaultTextField(
+      value = apiHash,
+      onValueChange = { apiHash = it.trim() },
+      label = "API Hash",
+      placeholder = "0123456789abcdef0123456789abcdef",
+      modifier = Modifier.testTag("apiHashField"),
+      visualTransformation = if (revealHash) VisualTransformation.None else PasswordVisualTransformation(),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+      trailingIcon = {
+        IconButton(onClick = { revealHash = !revealHash }) {
+          Icon(
+            if (revealHash) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+            contentDescription = if (revealHash) "Hide hash" else "Show hash",
+            tint = VaultColors.TextMuted,
+          )
+        }
+      },
     )
 
-    Spacer(modifier = Modifier.height(32.dp))
+    if (error != null) {
+      Spacer(Modifier.height(12.dp))
+      VaultBanner(message = error.orEmpty(), onDismiss = { error = null })
+    }
 
-    NeonCard(modifier = Modifier.fillMaxWidth(0.85f)) {
-      Column(modifier = Modifier.padding(24.dp)) {
-        NeonTextField(
-          value = apiId,
-          onValueChange = { apiId = it },
-          label = "API ID",
-          placeholder = "123456",
-          modifier = Modifier.fillMaxWidth(),
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-        Spacer(modifier = Modifier.height(20.dp))
+    Spacer(Modifier.height(18.dp))
+    VaultButton(
+      label = "Save Credentials",
+      onClick = {
+        viewModel.onCredentialsEntered(apiId, apiHash) { failure ->
+          if (failure == null) {
+            onCredentialsSaved()
+          } else {
+            error = failure
+          }
+        }
+      },
+      enabled = canSave,
+      loading = busy,
+      modifier = Modifier.fillMaxWidth().testTag("saveCredentialsButton"),
+    )
 
-        NeonTextField(
-          value = apiHash,
-          onValueChange = { apiHash = it },
-          label = "API Hash",
-          placeholder = "abcdef0123456789abcdef0123456789",
-          modifier = Modifier.fillMaxWidth(),
-          visualTransformation = if (showHash) VisualTransformation.None else PasswordVisualTransformation(),
-          trailingIcon = {
-            IconButton(onClick = { showHash = !showHash }) {
-              Icon(
-                imageVector = if (showHash) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                contentDescription = if (showHash) "Hide hash" else "Show hash",
-                tint = ColorPalette.TextSecondary,
-              )
-            }
-          },
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+    if (maskedHash != null) {
+      Spacer(Modifier.height(10.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Check, contentDescription = null, tint = VaultColors.Mint, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
-          text = apiHash.maskedHash(),
-          style = MaterialTheme.typography.bodySmall,
-          color = ColorPalette.TextMuted,
+          "Stored credentials: $maskedHash",
+          style = MaterialTheme.typography.labelSmall,
+          color = VaultColors.TextMuted,
         )
-        Spacer(modifier = Modifier.height(20.dp))
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
-
-    Row(
-      modifier = Modifier.fillMaxWidth(0.85f),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      NeonButton(
-        onClick = {
-          apiId = ""
-          apiHash = ""
-        },
-        modifier = Modifier.weight(1f),
-        label = {
-          Text(
-            text = "Clear",
-            style = MaterialTheme.typography.labelLarge,
-          )
-        },
-        accent = ColorPalette.NeonRed,
-      )
-      NeonFilledButton(
-        onClick = { onCredentialsSaved() },
-        enabled = isValid,
-        modifier = Modifier.weight(1f),
-        label = {
-          Text(
-            text = "Save Credentials",
-            style = MaterialTheme.typography.labelLarge,
-          )
-        },
-        accent = ColorPalette.NeonCyan,
-      )
+    Spacer(Modifier.height(20.dp))
+    VaultCard(modifier = Modifier.fillMaxWidth()) {
+      Row(
+        modifier = Modifier.padding(14.dp),
+        verticalAlignment = Alignment.Top,
+      ) {
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = VaultColors.Mint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+          "Your API hash is encrypted with a hardware-backed Android Keystore key. It never leaves this device and is never written to logs or backups.",
+          style = MaterialTheme.typography.bodySmall,
+          color = VaultColors.TextSecondary,
+        )
+      }
     }
-
-    Spacer(modifier = Modifier.height(24.dp))
-
-    Text(
-      text = "Get credentials at my.telegram.org",
-      style = MaterialTheme.typography.bodySmall,
-      color = ColorPalette.TextMuted,
-    )
+    Spacer(Modifier.height(40.dp))
   }
-}
-
-private fun String.maskedHash(): String {
-  val hash = trim()
-  return if (hash.length <= 4) "****" else "****${hash.substring(hash.length - 4)}"
 }

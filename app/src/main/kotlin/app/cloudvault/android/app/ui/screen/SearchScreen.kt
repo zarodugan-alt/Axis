@@ -1,8 +1,7 @@
 package app.cloudvault.android.app.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,202 +11,190 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.OfflineBolt
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
-import app.cloudvault.android.core.designsystem.component.NeonCard
-import app.cloudvault.android.core.designsystem.component.NeonChip
-import app.cloudvault.android.core.designsystem.component.NeonEmptyState
-import app.cloudvault.android.core.designsystem.component.NeonIconButton
-import app.cloudvault.android.core.designsystem.component.NeonSection
-import app.cloudvault.android.core.designsystem.theme.ColorPalette
-import app.cloudvault.android.core.model.CloudItem
+import androidx.hilt.navigation.compose.hiltViewModel
+import app.cloudvault.android.app.ui.components.FileRow
+import app.cloudvault.android.app.ui.components.formatRelative
+import app.cloudvault.android.app.viewmodel.SearchViewModel
+import app.cloudvault.android.core.designsystem.component.VaultChip
+import app.cloudvault.android.core.designsystem.component.VaultEmptyState
+import app.cloudvault.android.core.designsystem.theme.Space
+import app.cloudvault.android.core.designsystem.theme.VaultColors
 import app.cloudvault.android.core.model.MediaType
-import java.util.Locale
-import kotlin.math.ln
-import kotlin.math.pow
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Instant search over the encrypted index: filenames, captions, types. */
 @Composable
 fun SearchScreen(
-  onNavigateTo: (NavDestination) -> Unit,
+  onOpenItem: (String) -> Unit,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: SearchViewModel = hiltViewModel(),
 ) {
-  var query by remember { mutableStateOf("") }
-  val results = remember { emptyList<CloudItem>() }
+  var text by remember { mutableStateOf(viewModel.query.value) }
+  val results by viewModel.results.collectAsState()
+  val titles by viewModel.sourceTitles.collectAsState()
+  var type by remember { mutableStateOf<MediaType?>(null) }
+  val focusRequester = remember { FocusRequester() }
+  val keyboard = LocalSoftwareKeyboardController.current
+
+  LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
   Column(
-    modifier = Modifier.fillMaxSize(),
+    modifier = modifier
+      .fillMaxSize()
+      .background(VaultColors.Canvas),
   ) {
-    TopAppBar(
-      title = {
-        OutlinedTextField(
-          value = query,
-          onValueChange = { query = it },
-          placeholder = { Text("Search files...") },
-          modifier = Modifier.fillMaxWidth(0.85f),
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 8.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      IconButton(onClick = onBack) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = VaultColors.TextPrimary)
+      }
+      Row(
+        modifier = Modifier
+          .weight(1f)
+          .clip(RoundedCornerShape(50))
+          .background(VaultColors.Velvet)
+          .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        TextField(
+          value = text,
+          onValueChange = {
+            text = it
+            viewModel.onQueryChange(it)
+          },
+          placeholder = { Text("Search files, captions, channels") },
+          modifier = Modifier
+            .weight(1f)
+            .focusRequester(focusRequester),
           singleLine = true,
-          shape = RoundedCornerShape(8.dp),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = ColorPalette.NeonCyan,
-            unfocusedBorderColor = ColorPalette.GridLine,
-            focusedTextColor = ColorPalette.TextPrimary,
-            unfocusedTextColor = ColorPalette.TextPrimary,
-            focusedPlaceholderColor = ColorPalette.TextMuted,
-            unfocusedPlaceholderColor = ColorPalette.TextMuted,
-            cursorColor = ColorPalette.NeonCyan,
+          leadingIcon = {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = VaultColors.TextMuted)
+          },
+          trailingIcon = {
+            if (text.isNotEmpty()) {
+              IconButton(onClick = {
+                text = ""
+                viewModel.onQueryChange("")
+              }) {
+                Icon(Icons.Filled.Close, contentDescription = "Clear", tint = VaultColors.TextMuted)
+              }
+            }
+          },
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+          keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+          shape = RoundedCornerShape(50),
+          colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedTextColor = VaultColors.TextPrimary,
+            unfocusedTextColor = VaultColors.TextPrimary,
+            cursorColor = VaultColors.SignalBlue,
           ),
         )
-      },
-      colors = TopAppBarDefaults.topAppBarColors(
-        containerColor = ColorPalette.Charcoal,
-      ),
-      navigationIcon = {
-        NeonIconButton(
-          onClick = { onNavigateTo(NavDestination.Home) },
-          icon = ArrowBackIcon,
-          contentDescription = "Back",
+      }
+    }
+
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = Space.gutter),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      listOf(
+        null to "All",
+        MediaType.VIDEO to "Video",
+        MediaType.PHOTO to "Photos",
+        MediaType.DOCUMENT to "Docs",
+        MediaType.AUDIO to "Audio",
+      ).forEach { (mediaType, label) ->
+        VaultChip(
+          label = label,
+          selected = type == mediaType,
+          onClick = {
+            type = mediaType
+            viewModel.onTypeChange(mediaType)
+          },
         )
-      },
-    )
+      }
+    }
 
-    if (query.isBlank()) {
-      NeonEmptyState(
-        icon = Icons.Default.Search,
-        title = "Search Files",
-        subtitle = "Enter keywords to search indexed files and captions.",
-        modifier = Modifier.fillMaxSize(),
-      )
-    } else if (results.isEmpty()) {
-      NeonEmptyState(
-        icon = Icons.Default.OfflineBolt,
-        title = "No Results",
-        subtitle = "No files matched your search.",
-        modifier = Modifier.fillMaxSize(),
-      )
-    } else {
-      NeonSection(
-        title = "Search Results",
-        subtitle = "${results.size} match${if (results.size != 1) "es" else ""} for \"$query\"",
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-      )
+    Spacer(Modifier.height(12.dp))
 
-      LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(0.dp),
-      ) {
-        items(results, key = { it.id }) { item ->
-          NeonCard(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 6.dp)
-              .clickable { onNavigateTo(NavDestination.ItemDetail(item.id)) },
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Box(
-                modifier = Modifier
-                  .size(48.dp)
-                  .background(
-                    ColorPalette.SurfaceElevated,
-                    shape = RoundedCornerShape(8.dp),
-                  ),
-                contentAlignment = Alignment.Center,
-              ) {
-                when (item.mediaType) {
-                  MediaType.PHOTO -> Icon(
-                    imageVector = Icons.Default.Image,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonCyan,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  MediaType.VIDEO -> Icon(
-                    imageVector = Icons.Default.Videocam,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonMagenta,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  MediaType.AUDIO -> Icon(
-                    imageVector = Icons.Default.Audiotrack,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonAmber,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  else -> Icon(
-                    imageVector = Icons.Default.Description,
-                    contentDescription = null,
-                    tint = ColorPalette.TextSecondary,
-                    modifier = Modifier.size(24.dp),
-                  )
-                }
-              }
-
-              Spacer(modifier = Modifier.width(12.dp))
-
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = item.displayName,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = ColorPalette.TextPrimary,
-                  maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                val subtitle = item.caption?.take(80)
-                  ?: item.extension.takeIf { it.isNotBlank() }?.uppercase(Locale.ROOT)
-                  ?: "FILE"
-                Text(
-                  text = subtitle,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = ColorPalette.TextSecondary,
-                  maxLines = 2,
-                )
-              }
-
-              NeonChip(
-                label = formatSize(item.sizeBytes),
-                selected = true,
-                accent = ColorPalette.NeonCyan,
-              )
-            }
-          }
+    val listState = rememberLazyListState()
+    LazyColumn(
+      state = listState,
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(bottom = 130.dp),
+    ) {
+      item(key = "count") {
+        Text(
+          if (text.isBlank()) "Start typing to search" else "${results.size} results",
+          style = MaterialTheme.typography.labelSmall,
+          color = VaultColors.TextMuted,
+          modifier = Modifier.padding(horizontal = Space.gutter, vertical = 6.dp),
+        )
+      }
+      if (results.isEmpty() && text.isNotBlank()) {
+        item(key = "empty") {
+          VaultEmptyState(
+            icon = Icons.Filled.SearchOff,
+            title = "No matches",
+            subtitle = "Try a shorter phrase, or search by file extension like pdf or mp4.",
+          )
         }
       }
-
-      Spacer(modifier = Modifier.height(24.dp))
+      items(results, key = { it.id }) { item ->
+        FileRow(
+          item = item,
+          onClick = {
+            keyboard?.hide()
+            onOpenItem(item.id)
+          },
+          subtitle = listOfNotNull(
+            titles[item.sourceId],
+            formatRelative(item.messageDate).takeIf { it.isNotBlank() },
+          ).joinToString(" · "),
+        )
+      }
     }
   }
-}
-
-private fun formatSize(bytes: Long): String {
-  if (bytes < 1024L) return "$bytes B"
-  val pre = arrayOf("B", "KB", "MB", "GB", "TB")
-  val exp = (ln(bytes.toDouble()) / ln(1024.0)).toInt().coerceIn(0, pre.lastIndex)
-  return String.format(Locale.US, "%.1f %s", bytes.toDouble() / 1024.0.pow(exp), pre[exp])
 }

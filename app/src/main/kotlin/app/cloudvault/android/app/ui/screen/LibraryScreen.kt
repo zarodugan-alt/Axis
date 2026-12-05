@@ -2,10 +2,10 @@ package app.cloudvault.android.app.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,223 +17,280 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cloudvault.android.app.navigation.NavDestination
-import app.cloudvault.android.core.designsystem.component.ArrowBackIcon
-import app.cloudvault.android.core.designsystem.component.NeonCard
-import app.cloudvault.android.core.designsystem.component.NeonChip
-import app.cloudvault.android.core.designsystem.component.NeonEmptyState
-import app.cloudvault.android.core.designsystem.component.NeonIconButton
-import app.cloudvault.android.core.designsystem.component.NeonSection
-import app.cloudvault.android.core.designsystem.theme.ColorPalette
-import app.cloudvault.android.core.model.CloudItem
-import app.cloudvault.android.core.model.ItemAvailability
-import app.cloudvault.android.core.model.MediaType
-import java.util.Locale
-import kotlin.math.ln
-import kotlin.math.pow
+import androidx.hilt.navigation.compose.hiltViewModel
+import app.cloudvault.android.app.viewmodel.LibraryViewModel
+import app.cloudvault.android.core.designsystem.component.VaultButton
+import app.cloudvault.android.core.designsystem.component.VaultCard
+import app.cloudvault.android.core.designsystem.component.VaultChip
+import app.cloudvault.android.core.designsystem.component.VaultEmptyState
+import app.cloudvault.android.core.designsystem.component.VaultSectionHeader
+import app.cloudvault.android.core.designsystem.component.VaultTextField
+import app.cloudvault.android.core.designsystem.theme.Space
+import app.cloudvault.android.core.designsystem.theme.VaultColors
+import app.cloudvault.android.core.model.Folder
+import app.cloudvault.android.core.model.Tag
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Library: nested folders, tags, and channel shortcuts. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
-  onNavigateTo: (NavDestination) -> Unit,
+  onOpenFolder: (String) -> Unit,
+  onOpenTag: (String) -> Unit,
+  onOpenChannel: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: LibraryViewModel = hiltViewModel(),
 ) {
-  var selectedMediaType by remember { mutableStateOf<MediaType?>(null) }
-  val items = remember { emptyList<CloudItem>() }
+  val folders by viewModel.folders.collectAsState()
+  val tags by viewModel.tags.collectAsState()
+  val sources by viewModel.sources.collectAsState()
+  var showCreate by remember { mutableStateOf(false) }
+  var newName by remember { mutableStateOf("") }
+  var editing by remember { mutableStateOf<Folder?>(null) }
+  var confirmDelete by remember { mutableStateOf<Folder?>(null) }
 
-  Column(
-    modifier = Modifier.fillMaxSize(),
-    verticalArrangement = Arrangement.spacedBy(0.dp),
+  val roots = folders.filter { it.parentId == null }
+
+  LazyColumn(
+    modifier = modifier
+      .fillMaxSize()
+      .background(VaultColors.Canvas),
+    contentPadding = PaddingValues(Space.gutter, 14.dp, Space.gutter, 130.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    TopAppBar(
-      title = { Text("Library") },
-      colors = TopAppBarDefaults.topAppBarColors(
-        containerColor = ColorPalette.Charcoal,
-      ),
-      navigationIcon = {
-        NeonIconButton(
-          onClick = { onNavigateTo(NavDestination.Home) },
-          icon = ArrowBackIcon,
-          contentDescription = "Back",
+    item(key = "folderHeader") {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        VaultSectionHeader(
+          title = "Folders",
+          subtitle = "Organize anything without moving messages",
+          modifier = Modifier.weight(1f),
         )
-      },
-      actions = {
-        NeonIconButton(
-          onClick = { onNavigateTo(NavDestination.Search) },
-          icon = Icons.Default.Search,
-          contentDescription = "Search",
-        )
-      },
-    )
-
-    NeonSection(
-      title = "Your Files",
-      subtitle = "${items.size} items indexed across sources",
-      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      NeonChip(
-        label = "All",
-        selected = selectedMediaType == null,
-        accent = ColorPalette.NeonCyan,
-        onClick = { selectedMediaType = null },
-      )
-      MediaType.entries.forEach { mediaType ->
-        NeonChip(
-          label = mediaType.name.toTitleCase(),
-          selected = selectedMediaType == mediaType,
-          accent = ColorPalette.NeonMagenta,
-          onClick = { selectedMediaType = mediaType },
+        VaultButton(
+          label = "New",
+          onClick = { showCreate = true },
+          icon = Icons.Filled.CreateNewFolder,
         )
       }
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
-
-    if (items.isEmpty()) {
-      NeonEmptyState(
-        icon = Icons.Default.FolderOpen,
-        title = "No Files Indexed",
-        subtitle = "Create or connect a storage channel to begin indexing files.",
-        modifier = Modifier.fillMaxSize(),
-      )
+    if (roots.isEmpty()) {
+      item(key = "folderEmpty") {
+        VaultEmptyState(
+          icon = Icons.Filled.Folder,
+          title = "No folders yet",
+          subtitle = "Folders group items across channels. Telegram messages stay untouched.",
+          action = { VaultButton(label = "Create folder", onClick = { showCreate = true }) },
+        )
+      }
     } else {
-      LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(0.dp),
-      ) {
-        items(items, key = { it.id }) { item ->
-          NeonCard(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 6.dp)
-              .clickable { onNavigateTo(NavDestination.ItemDetail(item.id)) },
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Box(
-                modifier = Modifier
-                  .size(48.dp)
-                  .background(
-                    ColorPalette.SurfaceElevated,
-                    shape = RoundedCornerShape(8.dp),
-                  ),
-                contentAlignment = Alignment.Center,
-              ) {
-                when (item.mediaType) {
-                  MediaType.PHOTO -> Icon(
-                    imageVector = Icons.Default.Image,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonCyan,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  MediaType.VIDEO -> Icon(
-                    imageVector = Icons.Default.Videocam,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonMagenta,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  MediaType.AUDIO -> Icon(
-                    imageVector = Icons.Default.Audiotrack,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonAmber,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  MediaType.ARCHIVE -> Icon(
-                    imageVector = Icons.Default.FolderZip,
-                    contentDescription = null,
-                    tint = ColorPalette.NeonAmber,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  else -> Icon(
-                    imageVector = Icons.Default.Description,
-                    contentDescription = null,
-                    tint = ColorPalette.TextSecondary,
-                    modifier = Modifier.size(24.dp),
-                  )
-                }
-              }
+      items(roots, key = { it.id }) { folder ->
+        FolderRow(
+          folder = folder,
+          children = folders.filter { it.parentId == folder.id },
+          onClick = { onOpenFolder(folder.id) },
+          onRename = { editing = folder },
+          onDelete = { confirmDelete = folder },
+        )
+      }
+    }
 
-              Spacer(modifier = Modifier.width(12.dp))
-
-              Column(
-                modifier = Modifier.weight(1f),
-              ) {
-                Text(
-                  text = item.displayName,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = ColorPalette.TextPrimary,
-                  maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                val extLabel = item.extension.takeIf { it.isNotBlank() }?.uppercase(Locale.ROOT) ?: "FILE"
-                Text(
-                  text = "$extLabel  •  ${formatSize(item.sizeBytes)}",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = ColorPalette.TextSecondary,
-                )
-              }
-
-              val availabilityColor = when (item.availability) {
-                ItemAvailability.AVAILABLE -> ColorPalette.NeonCyan
-                ItemAvailability.PENDING -> ColorPalette.NeonAmber
-                ItemAvailability.MISSING -> ColorPalette.NeonRed
-                ItemAvailability.DELETED -> ColorPalette.TextMuted
-                ItemAvailability.UNSUPPORTED -> ColorPalette.TextMuted
-              }
-              NeonChip(
-                label = item.availability.name.toTitleCase(),
-                selected = true,
-                accent = availabilityColor,
-              )
-            }
-          }
+    if (tags.isNotEmpty()) {
+      item(key = "tagHeader") {
+        Spacer(Modifier.height(6.dp))
+        VaultSectionHeader(title = "Tags", subtitle = "Tap to filter the library")
+      }
+      item(key = "tags") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          tags.forEach { tag -> TagPill(tag = tag, onClick = { onOpenTag(tag.id) }) }
         }
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    if (sources.isNotEmpty()) {
+      item(key = "channelHeader") {
+        Spacer(Modifier.height(6.dp))
+        VaultSectionHeader(title = "Channels", subtitle = "Jump into a source")
+      }
+      items(sources, key = { "src-${it.id}" }) { source ->
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(VaultColors.Velvet)
+            .clickable { onOpenChannel(source.id) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier = Modifier
+              .size(34.dp)
+              .clip(RoundedCornerShape(12.dp))
+              .background(Brush.linearGradient(VaultColors.gradientFor(source.id))),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              source.title.take(1).uppercase(),
+              color = androidx.compose.ui.graphics.Color.White,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+          Spacer(Modifier.width(Space.md))
+          Text(
+            source.title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = VaultColors.TextPrimary,
+            modifier = Modifier.weight(1f),
+          )
+          Text(
+            if (source.isOwned()) "Storage" else "Synced",
+            style = MaterialTheme.typography.labelSmall,
+            color = VaultColors.TextMuted,
+          )
+        }
+      }
+    }
+  }
+
+  if (showCreate) {
+    AlertDialog(
+      onDismissRequest = { showCreate = false },
+      title = { Text("New folder") },
+      text = {
+        VaultTextField(
+          value = newName,
+          onValueChange = { newName = it },
+          label = "Folder name",
+          placeholder = "Design references",
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            viewModel.createFolder(newName, null)
+            newName = ""
+            showCreate = false
+          },
+          enabled = newName.isNotBlank(),
+        ) { Text("Create") }
+      },
+      dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } },
+    )
+  }
+
+  editing?.let { folder ->
+    var name by remember(folder.id) { mutableStateOf(folder.name) }
+    AlertDialog(
+      onDismissRequest = { editing = null },
+      title = { Text("Rename folder") },
+      text = { VaultTextField(value = name, onValueChange = { name = it }, label = "Name") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            viewModel.renameFolder(folder.id, name)
+            editing = null
+          },
+          enabled = name.isNotBlank(),
+        ) { Text("Save") }
+      },
+      dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+    )
+  }
+
+  confirmDelete?.let { folder ->
+    AlertDialog(
+      onDismissRequest = { confirmDelete = null },
+      title = { Text("Delete folder?") },
+      text = { Text("Items stay in their channels. Only the folder grouping is removed.") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            viewModel.deleteFolder(folder.id)
+            confirmDelete = null
+          },
+        ) { Text("Delete") }
+      },
+      dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Keep") } },
+    )
   }
 }
 
-private fun String.toTitleCase(): String =
-  lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
+@Composable
+private fun FolderRow(
+  folder: Folder,
+  children: List<Folder>,
+  onClick: () -> Unit,
+  onRename: () -> Unit,
+  onDelete: () -> Unit,
+) {
+  var menu by remember { mutableStateOf(false) }
+  VaultCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+        modifier = Modifier
+          .size(42.dp)
+          .clip(RoundedCornerShape(14.dp))
+          .background(VaultColors.SignalBlue.copy(alpha = 0.15f)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(Icons.Filled.Folder, contentDescription = null, tint = VaultColors.SignalBlue, modifier = Modifier.size(20.dp))
+      }
+      Spacer(Modifier.width(Space.md))
+      Column(modifier = Modifier.weight(1f)) {
+        Text(folder.name, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary)
+        Text(
+          if (children.isEmpty()) "Folder" else "${children.size} subfolders",
+          style = MaterialTheme.typography.bodySmall,
+          color = VaultColors.TextMuted,
+        )
+      }
+      Box {
+        IconButton(onClick = { menu = true }) {
+          Icon(Icons.Filled.MoreVert, contentDescription = "Folder actions", tint = VaultColors.TextMuted)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+          DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
+          DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
+        }
+      }
+    }
+  }
+}
 
-private fun formatSize(bytes: Long): String {
-  if (bytes < 1024L) return "$bytes B"
-  val pre = arrayOf("B", "KB", "MB", "GB", "TB")
-  val exp = (ln(bytes.toDouble()) / ln(1024.0)).toInt().coerceIn(0, pre.lastIndex)
-  return String.format(Locale.US, "%.1f %s", bytes.toDouble() / 1024.0.pow(exp), pre[exp])
+@Composable
+private fun TagPill(tag: Tag, onClick: () -> Unit) {
+  VaultChip(
+    label = "#${tag.name}",
+    selected = false,
+    onClick = onClick,
+    icon = Icons.Filled.Label,
+  )
 }

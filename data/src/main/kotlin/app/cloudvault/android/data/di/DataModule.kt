@@ -1,5 +1,7 @@
 package app.cloudvault.android.data.di
 
+import android.content.Context
+import app.cloudvault.android.core.common.AppDispatchers
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.database.dao.CloudItemDao
 import app.cloudvault.android.core.database.dao.FolderDao
@@ -18,6 +20,7 @@ import app.cloudvault.android.data.repository.FolderRepository
 import app.cloudvault.android.data.repository.SourceRepository
 import app.cloudvault.android.data.repository.TelegramGatewayRepository
 import app.cloudvault.android.data.sync.SourceSyncEngine
+import app.cloudvault.android.data.transfer.FileStagingStore
 import app.cloudvault.android.data.transfer.TransferCoordinator
 import app.cloudvault.android.domain.AuthorizationUseCase
 import app.cloudvault.android.domain.BackupUseCase
@@ -28,6 +31,7 @@ import app.cloudvault.android.domain.TransferUseCase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -37,9 +41,11 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DataModule {
 
-  private val syncScope = CoroutineScope(SupervisorJob())
-  private val transferScope = CoroutineScope(SupervisorJob())
-  private val backupScope = CoroutineScope(SupervisorJob())
+  private val appScope = CoroutineScope(SupervisorJob() + AppDispatchers.io)
+
+  @Provides
+  @Singleton
+  fun dataCoroutineScope(): CoroutineScope = appScope
 
   @Provides
   @Singleton
@@ -47,30 +53,44 @@ object DataModule {
 
   @Provides
   @Singleton
-  fun tdlLibGateway(): TdLibClientGateway = TdLibClientGateway.getInstance()
+  fun tdLibClientGateway(): TdLibClientGateway = TdLibClientGateway.getInstance()
 
   @Provides
   @Singleton
   fun authorizationUseCase(
+    @ApplicationContext context: Context,
+    scope: CoroutineScope,
     gateway: TdLibClientGateway,
+    workspaceDao: WorkspaceDao,
+    db: AppDatabase,
     mappers: TdApiMappers,
-  ): AuthorizationUseCase = TelegramGatewayRepository(gateway, mappers)
+  ): AuthorizationUseCase = TelegramGatewayRepository(
+    context = context,
+    scope = scope,
+    gateway = gateway,
+    workspaceDao = workspaceDao,
+    db = db,
+    mappers = mappers,
+  )
 
   @Provides
   @Singleton
   fun sourceSyncEngine(
+    scope: CoroutineScope,
     db: AppDatabase,
     sourceDao: StorageSourceDao,
     cursorDao: SourceSyncCursorDao,
     itemDao: CloudItemDao,
     mappers: TdApiMappers,
+    gateway: TdLibClientGateway,
   ): SourceSyncEngine = SourceSyncEngine(
-    scope = syncScope,
+    scope = scope,
     db = db,
     sourceDao = sourceDao,
     cursorDao = cursorDao,
     itemDao = itemDao,
     mappers = mappers,
+    gateway = gateway,
   )
 
   @Provides
@@ -78,8 +98,16 @@ object DataModule {
   fun sourceUseCase(
     sourceDao: StorageSourceDao,
     syncCursorDao: SourceSyncCursorDao,
+    workspaceDao: WorkspaceDao,
+    syncEngine: SourceSyncEngine,
     db: AppDatabase,
-  ): SourceUseCase = SourceRepository(sourceDao, syncCursorDao, db)
+  ): SourceUseCase = SourceRepository(
+    sourceDao = sourceDao,
+    syncCursorDao = syncCursorDao,
+    workspaceDao = workspaceDao,
+    syncEngine = syncEngine,
+    db = db,
+  )
 
   @Provides
   @Singleton
@@ -102,12 +130,23 @@ object DataModule {
   @Provides
   @Singleton
   fun transferCoordinator(
+    @ApplicationContext context: Context,
+    scope: CoroutineScope,
     db: AppDatabase,
     transferDao: TransferDao,
+    itemDao: CloudItemDao,
+    sourceDao: StorageSourceDao,
+    staging: FileStagingStore,
+    gateway: TdLibClientGateway,
   ): TransferCoordinator = TransferCoordinator(
-    scope = transferScope,
+    context = context,
+    scope = scope,
     db = db,
     transferDao = transferDao,
+    itemDao = itemDao,
+    sourceDao = sourceDao,
+    staging = staging,
+    gateway = gateway,
   )
 
   @Provides
@@ -117,6 +156,7 @@ object DataModule {
   @Provides
   @Singleton
   fun indexBackupManager(
+    scope: CoroutineScope,
     db: AppDatabase,
     workspaceDao: WorkspaceDao,
     sourceDao: StorageSourceDao,
@@ -127,8 +167,9 @@ object DataModule {
     itemTagDao: ItemTagDao,
     transferDao: TransferDao,
     cursorDao: SourceSyncCursorDao,
+    fileStore: FileStagingStore,
   ): BackupUseCase = IndexBackupManager(
-    scope = backupScope,
+    scope = scope,
     db = db,
     workspaceDao = workspaceDao,
     sourceDao = sourceDao,
@@ -139,5 +180,6 @@ object DataModule {
     itemTagDao = itemTagDao,
     transferDao = transferDao,
     cursorDao = cursorDao,
+    fileStore = fileStore,
   )
 }
