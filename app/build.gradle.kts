@@ -74,8 +74,10 @@ android {
       excludes += "/kotlin/**"
     }
     jniLibs {
-      // Libraries land in /lib/<abi>/ where every Android version can load them.
-      useLegacyPackaging = true
+      // Store native libraries uncompressed and mmapped straight from the APK.
+      // The TDLib .so files are 16 KB-page aligned, so this works on API 24+ and
+      // avoids extracting a second copy duplicating ~20 MB on install.
+      useLegacyPackaging = false
     }
   }
 
