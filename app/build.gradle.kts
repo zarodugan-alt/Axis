@@ -8,6 +8,17 @@ plugins {
   alias(libs.plugins.hilt)
 }
 
+val releaseSigningStoreFile = providers.environmentVariable("CLOUDVAULT_SIGNING_STORE_FILE").orNull
+val releaseSigningStorePassword = providers.environmentVariable("CLOUDVAULT_SIGNING_STORE_PASSWORD").orNull
+val releaseSigningKeyAlias = providers.environmentVariable("CLOUDVAULT_SIGNING_KEY_ALIAS").orNull
+val releaseSigningKeyPassword = providers.environmentVariable("CLOUDVAULT_SIGNING_KEY_PASSWORD").orNull
+val hasStableReleaseSigning = listOf(
+  releaseSigningStoreFile,
+  releaseSigningStorePassword,
+  releaseSigningKeyAlias,
+  releaseSigningKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
   namespace = "app.cloudvault.android"
   compileSdk = 36
@@ -24,10 +35,25 @@ android {
     }
   }
 
+  signingConfigs {
+    if (hasStableReleaseSigning) {
+      create("cloudVaultRelease") {
+        storeFile = file(releaseSigningStoreFile!!)
+        storePassword = releaseSigningStorePassword!!
+        keyAlias = releaseSigningKeyAlias!!
+        keyPassword = releaseSigningKeyPassword!!
+      }
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = true
-      signingConfig = signingConfigs.getByName("debug")
+      signingConfig = if (hasStableReleaseSigning) {
+        signingConfigs.getByName("cloudVaultRelease")
+      } else {
+        signingConfigs.getByName("debug")
+      }
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
         file("proguard-rules.pro"),

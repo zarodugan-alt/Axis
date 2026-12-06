@@ -24,17 +24,29 @@ Without a cable: any "CPU-Z" / "Device Info" app shows it under *System → ABI*
 
 ## Common install failures and their real causes
 
-### "App not installed" / `INSTALL_FAILED_INVALID_APK`
+### Generic "App not installed"
 
-Usually a **leftover package from a previous build** with a different signing key.
-Uninstall the old copy first:
+Android shows this for several different failures. First install from ADB to get
+the exact package-manager reason:
 
 ```bash
-adb uninstall app.cloudvault.android
+adb install -r path/to/the-downloaded.apk
 ```
 
-Then install fresh. If the old build was signed by a different machine, the keys
-will never match and Android refuses the update.
+A common cause is `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: another CloudVault
+build is already installed but has a different signing certificate. This is
+especially likely when replacing an APK downloaded from a different GitHub
+Actions run: each hosted run gets a fresh debug keystore unless stable
+release-signing secrets are configured. To replace it, uninstall CloudVault in
+Android Settings and install the APK again. **Uninstalling erases local app
+data** (credentials, settings, and the local index); Telegram files/channels are
+not deleted. Don't uninstall until you are sure local data can be discarded.
+
+Other package-manager codes are listed below.
+
+If you can't use ADB, tell me the exact APK filename and phone model/Android
+version, and whether CloudVault was already installed. Don't uninstall yet if
+you need to preserve unsynced local organization data.
 
 ### `INSTALL_FAILED_INSUFFICIENT_STORAGE`
 
@@ -79,8 +91,21 @@ signed with a debug key, which Play Protect does not recognise.
 
 ## Notes on signing
 
-Release APKs are signed with the **debug keystore** (`signingConfig = debug`), so
-they install on any device but cannot be published to Google Play and cannot be
-upgraded over a build signed with a different key. If you distribute this app to
-yourself only, that is fine — just always uninstall a previous copy if the key
-ever changes, or keep using the same machine/workflow to build.
+For local builds without signing configuration, and for CI runs without signing
+secrets, the release variant falls back to the Android **debug keystore**. A new
+GitHub Actions runner creates a new debug key each run, so APKs from separate
+runs won't upgrade over one another. This is a common cause of Android's generic
+"App not installed" message when replacing a prior build.
+
+For repeatable upgrades, configure these repository Actions secrets with one
+stable, privately-held keystore and its credentials:
+
+- `CLOUDVAULT_SIGNING_KEYSTORE_BASE64`
+- `CLOUDVAULT_SIGNING_STORE_PASSWORD`
+- `CLOUDVAULT_SIGNING_KEY_ALIAS`
+- `CLOUDVAULT_SIGNING_KEY_PASSWORD`
+
+The workflow uses that key for release APKs when all four are set. Never commit
+the keystore or put its passwords in source control/chat. If using the temporary
+CI key, uninstall the previous copy before installing a different run's APK,
+keeping in mind that uninstalling deletes local app data.

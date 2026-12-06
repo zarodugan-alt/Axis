@@ -43,7 +43,29 @@ jobs:
       - name: Run Android Lint
         run: ./gradlew lintDebug --stacktrace
 
+      - name: Prepare optional stable release signing key
+        env:
+          CLOUDVAULT_SIGNING_KEYSTORE_BASE64: ${{ secrets.CLOUDVAULT_SIGNING_KEYSTORE_BASE64 }}
+          CLOUDVAULT_SIGNING_STORE_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_STORE_PASSWORD }}
+          CLOUDVAULT_SIGNING_KEY_ALIAS: ${{ secrets.CLOUDVAULT_SIGNING_KEY_ALIAS }}
+          CLOUDVAULT_SIGNING_KEY_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$CLOUDVAULT_SIGNING_KEYSTORE_BASE64" ] && \
+             [ -n "$CLOUDVAULT_SIGNING_STORE_PASSWORD" ] && \
+             [ -n "$CLOUDVAULT_SIGNING_KEY_ALIAS" ] && \
+             [ -n "$CLOUDVAULT_SIGNING_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/cloudvault-release.jks"
+            printf '%s' "$CLOUDVAULT_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "CLOUDVAULT_SIGNING_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Stable release-signing secrets are not configured; this run's release APK will use the temporary CI debug key and will not upgrade APKs signed by another run."
+          fi
+
       - name: Assemble debug and release APKs
+        env:
+          CLOUDVAULT_SIGNING_STORE_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_STORE_PASSWORD }}
+          CLOUDVAULT_SIGNING_KEY_ALIAS: ${{ secrets.CLOUDVAULT_SIGNING_KEY_ALIAS }}
+          CLOUDVAULT_SIGNING_KEY_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_KEY_PASSWORD }}
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
       # Launch the actual app in a clean emulator. Keep this manual because
