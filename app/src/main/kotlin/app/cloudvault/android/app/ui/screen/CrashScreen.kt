@@ -118,7 +118,11 @@ fun CrashScreen(
     }
 
     Spacer(Modifier.height(4.dp))
-    VaultButton(label = "Try again", onClick = onRestart, modifier = Modifier.fillMaxWidth())
+    VaultButton(
+      label = "Continue",
+      onClick = onRestart,
+      modifier = Modifier.fillMaxWidth(),
+    )
     Text(
       "If it keeps failing, the last resort is Settings → Apps → CloudVault → Storage → Clear data. " +
         "Your files remain in your Telegram channel and can be re-indexed.",
