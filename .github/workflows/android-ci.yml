@@ -46,6 +46,18 @@ jobs:
       - name: Assemble debug and release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
+      # Launch the actual app in a clean emulator. This exercises Application,
+      # Hilt, the database startup path, and the first Compose screen instead of
+      # only verifying that instrumentation sources compile.
+      - name: Run launcher smoke test on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest --stacktrace
+
       # Per-ABI APKs are the small, recommended installs. The universal APK is
       # kept as a fallback for devices whose ABI we do not name explicitly.
       - name: List built APKs
