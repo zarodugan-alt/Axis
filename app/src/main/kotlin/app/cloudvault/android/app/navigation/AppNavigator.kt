@@ -32,6 +32,8 @@ import app.cloudvault.android.app.ui.screen.ChannelsScreen
 import app.cloudvault.android.app.ui.screen.CreateChannelSheet
 import app.cloudvault.android.app.ui.screen.CredentialSetupScreen
 import app.cloudvault.android.app.ui.screen.CredentialsScreen
+import app.cloudvault.android.app.ui.screen.MODE_CONNECT
+import app.cloudvault.android.app.ui.screen.MODE_CREATE
 import app.cloudvault.android.app.ui.screen.FeedScreen
 import app.cloudvault.android.app.ui.screen.FolderDetailScreen
 import app.cloudvault.android.app.ui.screen.ItemDetailScreen
@@ -252,7 +254,7 @@ private fun MainShell(
   onLoggedOut: () -> Unit,
 ) {
   var tab by remember { mutableStateOf(ShellTab.FEED) }
-  var showCreateSheet by remember { mutableStateOf(false) }
+  var channelSheetMode by remember { mutableStateOf<Int?>(null) }
   val authViewModel: app.cloudvault.android.app.viewmodel.AuthViewModel = hiltViewModel()
   val settingsViewModel: SettingsViewModel = hiltViewModel()
   val channelsViewModel: ChannelsViewModel = hiltViewModel()
@@ -288,8 +290,8 @@ private fun MainShell(
           )
           ShellTab.CHANNELS -> ChannelsScreen(
             onOpenChannel = onOpenChannel,
-            onCreateChannel = { showCreateSheet = true },
-            onConnectChannel = { showCreateSheet = true },
+            onCreateChannel = { channelSheetMode = MODE_CREATE },
+            onConnectChannel = { channelSheetMode = MODE_CONNECT },
           )
           ShellTab.LIBRARY -> LibraryScreen(
             onOpenFolder = onOpenFolder,
@@ -321,9 +323,10 @@ private fun MainShell(
       )
     }
 
-    if (showCreateSheet) {
+    channelSheetMode?.let { sheetMode ->
       CreateChannelSheet(
-        onDismiss = { showCreateSheet = false },
+        initialMode = sheetMode,
+        onDismiss = { channelSheetMode = null },
         onCreate = { title, description, done -> channelsViewModel.createChannel(title, description, done) },
         onConnect = { identifier, done -> channelsViewModel.connect(identifier, done) },
       )

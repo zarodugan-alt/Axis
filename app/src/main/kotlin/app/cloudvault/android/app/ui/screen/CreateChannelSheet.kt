@@ -44,14 +44,20 @@ import app.cloudvault.android.core.designsystem.component.VaultTextButton
 import app.cloudvault.android.core.designsystem.theme.Space
 import app.cloudvault.android.core.designsystem.theme.VaultColors
 
+/** Sheet modes so callers can open directly on the tab the user tapped. */
+const val MODE_CREATE: Int = 0
+const val MODE_CONNECT: Int = 1
+
 /** Bottom sheet for creating a private storage channel or connecting an existing one. */
 @Composable
 fun CreateChannelSheet(
   onDismiss: () -> Unit,
   onCreate: (title: String, description: String?, done: (String?) -> Unit) -> Unit,
   onConnect: (identifier: String, done: (String?) -> Unit) -> Unit,
+  initialMode: Int = MODE_CREATE,
 ) {
-  var mode by remember { mutableStateOf(0) } // 0 = create, 1 = connect
+  // Seeded from the button the user actually tapped so the sheet opens on the right tab.
+  var mode by remember(initialMode) { mutableStateOf(initialMode) }
   var title by remember { mutableStateOf("") }
   var description by remember { mutableStateOf("") }
   var identifier by remember { mutableStateOf("") }
@@ -89,7 +95,7 @@ fun CreateChannelSheet(
           contentAlignment = Alignment.Center,
         ) {
           Icon(
-            if (mode == 0) Icons.Filled.Add else Icons.Filled.Link,
+            if (mode == MODE_CREATE) Icons.Filled.Add else Icons.Filled.Link,
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(18.dp),
@@ -97,7 +103,7 @@ fun CreateChannelSheet(
         }
         Spacer(Modifier.width(10.dp))
         Text(
-          if (mode == 0) "New storage channel" else "Connect a channel",
+          if (mode == MODE_CREATE) "New storage channel" else "Connect a channel",
           style = MaterialTheme.typography.titleMedium,
           color = VaultColors.TextPrimary,
           modifier = Modifier.weight(1f),
@@ -109,12 +115,12 @@ fun CreateChannelSheet(
 
       Spacer(Modifier.height(12.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        VaultChip(label = "Create", selected = mode == 0, onClick = { mode = 0 })
-        VaultChip(label = "Connect existing", selected = mode == 1, onClick = { mode = 1 })
+        VaultChip(label = "Create", selected = mode == MODE_CREATE, onClick = { mode = MODE_CREATE })
+        VaultChip(label = "Connect existing", selected = mode == MODE_CONNECT, onClick = { mode = MODE_CONNECT })
       }
       Spacer(Modifier.height(16.dp))
 
-      if (mode == 0) {
+      if (mode == MODE_CREATE) {
         VaultTextField(
           value = title,
           onValueChange = { title = it },
