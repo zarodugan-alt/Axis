@@ -46,11 +46,17 @@ jobs:
       - name: Publish lint findings
         if: failure()
         run: |
-          echo "### Lint summary" >> $GITHUB_STEP_SUMMARY
-          find . -name "lint-results*.xml" -o -name "lint-results*.txt" | while read f; do
-            echo "--- $f" >> $GITHUB_STEP_SUMMARY
-            grep -E "severity=\"(Error|Fatal)\"|^Error|^Fatal" "$f" | head -40 >> $GITHUB_STEP_SUMMARY || true
+          set +e
+          files=$(find . -path ./\.git -prune -o \( -name "lint-results*.txt" -o -name "lint-results*.xml" \) -print)
+          echo "found reports:"; echo "$files"
+          for f in $files; do
+            echo "=== $f"
+            head -120 "$f"
           done
+          txt=$(echo "$files" | grep '\.txt$' | head -1)
+          if [ -n "$txt" ]; then
+            awk '/^[^ ]/ {file=$0} /Error|Fatal/ {print "::error file=" file "::" $0}' "$txt" | head -25
+          fi
 
       - name: Assemble debug and release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
