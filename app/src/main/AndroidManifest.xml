@@ -6,9 +6,25 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+  <!--
+    All hardware is optional: declaring it keeps the app installable on every
+    phone, tablet, TV box and emulator instead of being filtered out by Play or
+    by the package manager on capability checks.
+  -->
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+  <uses-feature android:name="android.hardware.type.television" android:required="false" />
+
   <application
     android:name=".app.CloudVaultApplication"
     android:allowBackup="false"
+    android:appCategory="productivity"
+    android:enableOnBackInvokedCallback="true"
+    android:extractNativeLibs="true"
+    android:hardwareAccelerated="true"
     android:icon="@mipmap/ic_launcher"
     android:label="@string/app_name"
     android:largeHeap="true"

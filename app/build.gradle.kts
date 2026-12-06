@@ -43,6 +43,20 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
 
+  /**
+   * Per-ABI APKs. TDLib's native library is ~17-24 MB per architecture, so a
+   * single fat APK carries all three. Splitting keeps each APK small enough to
+   * sideload comfortably and to install on devices with limited storage.
+   */
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("armeabi-v7a", "arm64-v8a", "x86_64")
+      isUniversalApk = true
+    }
+  }
+
   buildFeatures {
     compose = true
     buildConfig = true
@@ -52,6 +66,16 @@ android {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
       excludes += "/META-INF/*.txt"
+      excludes += "/META-INF/*.version"
+      excludes += "/META-INF/DEPENDENCIES"
+      excludes += "/META-INF/{NOTICE,LICENSE,LICENSE.txt,NOTICE.txt}"
+      excludes += "DebugProbesKt.bin"
+      excludes += "kotlin-tooling-metadata.json"
+      excludes += "/kotlin/**"
+    }
+    jniLibs {
+      // Libraries land in /lib/<abi>/ where every Android version can load them.
+      useLegacyPackaging = true
     }
   }
 

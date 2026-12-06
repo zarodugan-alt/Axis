@@ -46,18 +46,32 @@ jobs:
       - name: Assemble debug and release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
-      - name: Upload debug APK
+      # Per-ABI APKs are the small, recommended installs. The universal APK is
+      # kept as a fallback for devices whose ABI we do not name explicitly.
+      - name: List built APKs
+        run: |
+          ls -lh app/build/outputs/apk/debug/ app/build/outputs/apk/release/
+
+      - name: Upload per-ABI debug APKs
         uses: actions/upload-artifact@v7
         with:
-          name: cloudvault-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: cloudvault-debug-arm64-v8a
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload per-ABI release APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudvault-release-per-abi
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload release APK
+      - name: Upload universal debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: cloudvault-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          name: cloudvault-debug-universal
+          path: app/build/outputs/apk/debug/*universal*.apk
+          if-no-files-found: warn
           retention-days: 7

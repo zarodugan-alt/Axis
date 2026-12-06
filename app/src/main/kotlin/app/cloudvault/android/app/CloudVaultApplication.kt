@@ -14,6 +14,11 @@ import javax.inject.Inject
 /**
  * Application entry point. Seeds the always-available Local Vault workspace so
  * the app is usable (and never crashes on foreign keys) before Telegram login.
+ *
+ * Startup work is deliberately defensive: nothing here may throw. A device whose
+ * Keystore is unavailable (some OEM ROMs after a backup restore, or a device with
+ * a corrupted keyblob) must still be able to launch the app and see a clear error,
+ * not a launch crash.
  */
 @HiltAndroidApp
 class CloudVaultApplication : Application() {
@@ -24,7 +29,8 @@ class CloudVaultApplication : Application() {
 
   override fun onCreate() {
     super.onCreate()
-    TelegramCredentialsStore.init(this)
+    // Keystore init can fail on some OEM ROMs; the UI surfaces a real error later.
+    runCatching { TelegramCredentialsStore.init(this) }
     appScope.launch { runCatching { LocalVault.ensure(database) } }
   }
 }

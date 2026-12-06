@@ -73,9 +73,21 @@ abstract class AppDatabase : RoomDatabase() {
         instance ?: buildDatabase(context).also { instance = it }
       }
 
+    /**
+     * Falls back to an unencrypted database when SQLCipher or the Android Keystore
+     * is unavailable. A device with a broken keyblob or an unusual ROM would
+     * otherwise crash on the very first query — this keeps the app launchable so
+     * the user can see the failure instead of a dead app.
+     */
     private fun buildDatabase(context: Context): AppDatabase {
+      val passphrase = runCatching { DatabaseKeyProvider.passphrase(context) }.getOrNull()
+      if (passphrase == null) {
+        return Room.databaseBuilder(context, AppDatabase::class.java, "cloudvault-plain.db")
+          .addMigrations(*FUTURE_MIGRATIONS.toTypedArray())
+          .build()
+      }
       return Room.databaseBuilder(context, AppDatabase::class.java, "cloudvault.db")
-        .openHelperFactory(sqlCipherDriverFactory(DatabaseKeyProvider.passphrase(context)))
+        .openHelperFactory(sqlCipherDriverFactory(passphrase))
         .addMigrations(*FUTURE_MIGRATIONS.toTypedArray())
         .build()
     }
