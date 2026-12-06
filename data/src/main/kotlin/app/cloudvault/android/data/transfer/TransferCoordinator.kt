@@ -14,6 +14,7 @@ import app.cloudvault.android.core.model.MediaType
 import app.cloudvault.android.core.model.Transfer
 import app.cloudvault.android.core.model.TransferDirection
 import app.cloudvault.android.core.model.TransferState
+import app.cloudvault.android.data.cache.VaultCacheManager
 import app.cloudvault.android.data.gateway.TdLibClientGateway
 import app.cloudvault.android.data.gateway.TdLibException
 import app.cloudvault.android.data.vault.LocalVault
@@ -48,6 +49,7 @@ class TransferCoordinator(
   private val itemDao: CloudItemDao,
   private val sourceDao: StorageSourceDao,
   private val staging: FileStagingStore,
+  private val cache: VaultCacheManager,
   private val gateway: TdLibClientGateway = TdLibClientGateway.getInstance(),
 ) : TransferUseCase {
 
@@ -294,14 +296,22 @@ class TransferCoordinator(
       transferId
     }
 
+  override suspend fun ensurePlayable(itemId: String): String? = withContext(AppDispatchers.io) {
+    // Never record a user-visible transfer: playback caching is a cache fill, not
+    // an export. It is evictable and does not appear in the Transfers screen.
+    val item = itemDao.findById(itemId) ?: return@withContext null
+    val local = item.localFilePath
+    if (local != null && File(local).exists()) return@withContext local
+    cache.prepareForPlayback(refreshItemReference(item))
+  }
+
   private suspend fun startDownload(transferId: String, item: CloudItemEntity) {
     val localPath = item.localFilePath
     if (localPath != null && File(localPath).exists()) {
       finalizeDownload(transferId, localPath, item.sizeBytes.coerceAtLeast(File(localPath).length()))
       return
     }
-    val fileId = item.tdlibFileId
-    if (item.telegramChatId == LocalVault.CHAT_ID || fileId == null) {
+    if (item.telegramChatId == LocalVault.CHAT_ID || item.tdlibFileId == null) {
       transferDao.failTransfer(
         transferId,
         TransferState.FAILED.name,
@@ -312,15 +322,44 @@ class TransferCoordinator(
     }
     transferDao.updateProgress(transferId, TransferState.DOWNLOADING.name, 0, System.currentTimeMillis())
     runCatching {
-      val tdFile = gateway.execute(TdApi.DownloadFile(fileId.toInt(), 16, 0, 0, false))
+      // File references embedded in an old message can expire. Refresh the item
+      // from Telegram first so the download uses a live reference, then fall back
+      // to the cached id if the refresh fails (e.g. still offline).
+      val fresh = refreshItemReference(item)
+      val fileId = fresh.tdlibFileId ?: return@runCatching
       synchronized(fileTransfers) { fileTransfers[fileId] = transferId }
-      val path = tdFile?.local?.path
-      if (path != null && File(path).exists() && tdFile.local.isDownloadingCompleted) {
-        finalizeDownload(transferId, path, tdFile.size)
+      val path = cache.prepareForPlayback(fresh)
+      if (path != null) {
+        finalizeDownload(transferId, path, fresh.sizeBytes.coerceAtLeast(File(path).length()))
+      } else {
+        transferDao.failTransfer(
+          transferId,
+          TransferState.FAILED.name,
+          "Telegram did not return the file. Try again later.",
+          System.currentTimeMillis(),
+        )
       }
     }.onFailure { err ->
       transferDao.failTransfer(transferId, TransferState.FAILED.name, sanitize(err), System.currentTimeMillis())
     }
+  }
+
+  /**
+   * Re-fetches [item] from Telegram to obtain a non-expired file reference.
+   * Returns the stored item unchanged when the message is already gone or the
+   * call fails, so a stale reference still has a chance to work.
+   */
+  private suspend fun refreshItemReference(item: CloudItemEntity): CloudItemEntity {
+    if (item.telegramMessageId <= 0L) return item
+    return runCatching {
+      val message = gateway.execute(TdApi.GetMessage(item.telegramChatId, item.telegramMessageId))
+      if (message == null) return@runCatching item
+      val content = message.content ?: return@runCatching item
+      val fileId = documentFileId(content)?.toLong() ?: return@runCatching item
+      if (fileId == item.tdlibFileId) return@runCatching item
+      itemDao.updateFileId(item.localItemId, fileId)
+      item.copy(tdlibFileId = fileId)
+    }.getOrDefault(item)
   }
 
   private suspend fun finalizeDownload(transferId: String, localPath: String, size: Long) {

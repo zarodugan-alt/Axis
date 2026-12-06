@@ -12,6 +12,7 @@ import app.cloudvault.android.core.model.SyncMode
 import app.cloudvault.android.core.model.Tag
 import app.cloudvault.android.core.model.Transfer
 import app.cloudvault.android.core.settings.TelegramCredentialsStore
+import app.cloudvault.android.data.cache.VaultCacheManager
 import app.cloudvault.android.data.transfer.FileStagingStore
 import app.cloudvault.android.data.vault.LocalVault
 import app.cloudvault.android.domain.AuthorizationUseCase
@@ -265,7 +266,33 @@ class ItemDetailViewModel @Inject constructor(
   private val _message = MutableStateFlow<String?>(null)
   val message: StateFlow<String?> = _message.asStateFlow()
 
+  /** Local path of the file currently being fetched for playback, if any. */
+  private val _streamingPath = MutableStateFlow<String?>(null)
+  val streamingPath: StateFlow<String?> = _streamingPath.asStateFlow()
+
+  private val _streaming = MutableStateFlow(false)
+  val streaming: StateFlow<Boolean> = _streaming.asStateFlow()
+
   private var loadedId: String? = null
+
+  /**
+   * Plays [itemId] without a permanent download. Fills the evictable media cache,
+   * then hands the path to the player.
+   */
+  fun play(itemId: String) {
+    viewModelScope.launch {
+      _streaming.value = true
+      val path = runCatching { transferUseCase.ensurePlayable(itemId) }
+        .onFailure { _message.value = it.message ?: "Could not load this file" }
+        .getOrNull()
+      _streaming.value = false
+      if (path != null) _streamingPath.value = path else _message.value = "Could not load this file"
+    }
+  }
+
+  fun consumedStreamingPath() {
+    _streamingPath.value = null
+  }
 
   fun load(itemId: String) {
     if (loadedId == itemId) return
@@ -366,6 +393,7 @@ class SettingsViewModel @Inject constructor(
   private val transferUseCase: TransferUseCase,
   private val db: AppDatabase,
   private val credentialsStore: TelegramCredentialsStore,
+  private val cacheManager: VaultCacheManager,
 ) : ViewModel() {
 
   private val _busy = MutableStateFlow(false)
@@ -396,6 +424,27 @@ class SettingsViewModel @Inject constructor(
     .observeByWorkspace(LocalVault.WORKSPACE_ID)
     .map { it.size }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+  val cacheUsage: StateFlow<Long> = cacheManager.usageBytes
+  val cacheLimit: StateFlow<Long> = cacheManager.limitBytes
+
+  fun setCacheLimit(bytes: Long) {
+    viewModelScope.launch { cacheManager.setLimit(bytes) }
+  }
+
+  fun clearCache() {
+    viewModelScope.launch {
+      _busy.value = true
+      runCatching { cacheManager.clear() }
+        .onSuccess { _message.value = "Media cache cleared" }
+        .onFailure { _message.value = it.message ?: "Could not clear cache" }
+      _busy.value = false
+    }
+  }
+
+  fun refreshCacheUsage() {
+    viewModelScope.launch { cacheManager.refreshUsage() }
+  }
 
   fun export(destinationUri: String) {
     viewModelScope.launch {

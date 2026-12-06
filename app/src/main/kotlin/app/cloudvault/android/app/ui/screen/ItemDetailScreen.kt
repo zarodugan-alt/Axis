@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -98,6 +99,16 @@ fun ItemDetailScreen(
   var showTagDialog by remember { mutableStateOf(false) }
   var newTag by remember { mutableStateOf("") }
   var playing by remember(itemId) { mutableStateOf(false) }
+  val streaming by viewModel.streaming.collectAsState()
+  val streamingPath by viewModel.streamingPath.collectAsState()
+
+  // Kick off playback as soon as the cache fill completes.
+  androidx.compose.runtime.LaunchedEffect(streamingPath) {
+    if (streamingPath != null) {
+      playing = true
+      viewModel.consumedStreamingPath()
+    }
+  }
 
   val exportLauncher = rememberCreateDocument(
     mimeType = item?.mimeType ?: "application/octet-stream",
@@ -113,6 +124,7 @@ fun ItemDetailScreen(
     return
   }
 
+  // `localFilePath` covers both the media cache and files the user imported locally.
   val cachedPath = current.localFilePath?.takeIf { File(it).exists() }
   val isPlayable = current.mediaType == MediaType.VIDEO ||
     current.mediaType == MediaType.AUDIO ||
@@ -139,7 +151,7 @@ fun ItemDetailScreen(
           current.mediaType == MediaType.ANIMATION -> {
           MediaPlaceholder(seed = current.id, modifier = Modifier.fillMaxSize())
           LocalThumbnail(item = current, modifier = Modifier.fillMaxSize())
-          if (isPlayable && cachedPath != null) {
+          if (isPlayable && (cachedPath != null || !streaming)) {
             Box(
               modifier = Modifier
                 .align(Alignment.Center)
@@ -148,7 +160,7 @@ fun ItemDetailScreen(
                 .background(Color.Black.copy(alpha = 0.5f)),
               contentAlignment = Alignment.Center,
             ) {
-              IconButton(onClick = { playing = true }) {
+              IconButton(onClick = { if (cachedPath != null) playing = true else viewModel.play(itemId) }) {
                 Icon(
                   Icons.Filled.PlayArrow,
                   contentDescription = "Play",
@@ -245,16 +257,17 @@ fun ItemDetailScreen(
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (isPlayable) {
           VaultButton(
-            label = if (cachedPath != null) "Play" else "Download",
+            label = if (cachedPath != null) "Play" else "Stream",
             onClick = {
               if (cachedPath != null) {
                 playing = true
               } else {
-                viewModel.download()
+                // Streams into the evictable media cache — no permanent download.
+                viewModel.play(itemId)
               }
             },
-            icon = if (cachedPath != null) Icons.Filled.PlayArrow else Icons.Filled.CloudDownload,
-            loading = busy,
+            icon = if (cachedPath != null) Icons.Filled.PlayArrow else Icons.Filled.PlayCircle,
+            loading = streaming,
             modifier = Modifier.weight(1f),
           )
         } else {

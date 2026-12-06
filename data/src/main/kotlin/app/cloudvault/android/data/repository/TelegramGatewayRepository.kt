@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.cloudvault.android.data.cache.VaultCacheManager
 import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.Locale
@@ -192,7 +193,9 @@ class TelegramGatewayRepository(
       val store = TelegramCredentialsStore.init(context)
       val dbKey = store.getOrCreateTdLibDatabaseKey()
       val dbDir = File(context.filesDir, "tdlib_db").apply { mkdirs() }
-      val filesDir = File(context.filesDir, "tdlib_files").apply { mkdirs() }
+      // Downloaded media is re-fetchable, so it belongs in the cache where Android
+      // may also reclaim it. VaultCacheManager owns eviction and the budget.
+      val filesDir = File(context.cacheDir, VaultCacheManager.MEDIA_DIR_NAME).apply { mkdirs() }
       val deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android Device" }
       val systemVersion = "Android ${Build.VERSION.RELEASE ?: "14"}"
       val langCode = Locale.getDefault().language.ifBlank { "en" }
@@ -332,7 +335,7 @@ class TelegramGatewayRepository(
       runCatching { db.clearAllTables() }
       runCatching { LocalVault.ensure(db) }
       runCatching { File(context.filesDir, "tdlib_db").deleteRecursively() }
-      runCatching { File(context.filesDir, "tdlib_files").deleteRecursively() }
+      runCatching { File(context.cacheDir, VaultCacheManager.MEDIA_DIR_NAME).deleteRecursively() }
       runCatching { File(context.filesDir, "staging").deleteRecursively() }
       runCatching { File(context.cacheDir, "exports").deleteRecursively() }
       val store = TelegramCredentialsStore.init(context)

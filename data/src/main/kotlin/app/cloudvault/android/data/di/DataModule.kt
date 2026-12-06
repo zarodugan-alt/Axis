@@ -17,6 +17,7 @@ import app.cloudvault.android.data.backup.IndexBackupManager
 import app.cloudvault.android.data.gateway.TdLibClientGateway
 import app.cloudvault.android.data.repository.CloudItemRepository
 import app.cloudvault.android.data.repository.FolderRepository
+import app.cloudvault.android.data.cache.VaultCacheManager
 import app.cloudvault.android.data.repository.SourceRepository
 import app.cloudvault.android.data.repository.TelegramGatewayRepository
 import app.cloudvault.android.data.sync.SourceSyncEngine
@@ -137,6 +138,7 @@ object DataModule {
     itemDao: CloudItemDao,
     sourceDao: StorageSourceDao,
     staging: FileStagingStore,
+    cache: VaultCacheManager,
     gateway: TdLibClientGateway,
   ): TransferCoordinator = TransferCoordinator(
     context = context,
@@ -146,6 +148,7 @@ object DataModule {
     itemDao = itemDao,
     sourceDao = sourceDao,
     staging = staging,
+    cache = cache,
     gateway = gateway,
   )
 

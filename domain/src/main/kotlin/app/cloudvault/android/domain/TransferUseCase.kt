@@ -50,4 +50,12 @@ interface TransferUseCase {
 
   /** Reconcile pending transfers after process death. */
   suspend fun reconcilePending()
+
+  /**
+   * Ensures [itemId] is playable on this device and returns its local path.
+   *
+   * Streams to disk on first play using the bounded media cache; subsequent plays
+   * are instant. Returns null when the item has no remote copy to fetch.
+   */
+  suspend fun ensurePlayable(itemId: String): String?
 }

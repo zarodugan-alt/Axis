@@ -73,6 +73,13 @@ interface CloudItemDao {
   @Query("UPDATE cloud_item SET localFilePath = :localPath, updatedAt = :now WHERE localItemId = :id")
   suspend fun updateLocalPath(id: String, localPath: String?, now: Long)
 
+  /**
+   * Drops the local-copy pointer for every item backed by [path]. Used by cache
+   * eviction, which deletes bytes that are always re-downloadable.
+   */
+  @Query("UPDATE cloud_item SET localFilePath = NULL, updatedAt = :now WHERE localFilePath = :path")
+  suspend fun clearLocalPath(path: String, now: Long = System.currentTimeMillis())
+
   @Query(
     """
     SELECT * FROM cloud_item

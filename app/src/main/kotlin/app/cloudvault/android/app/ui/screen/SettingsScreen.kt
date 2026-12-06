@@ -16,11 +16,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Storage
@@ -71,6 +73,8 @@ fun SettingsScreen(
   val security by viewModel.security.collectAsState()
   val usage by viewModel.storageUsage.collectAsState()
   val itemCount by viewModel.itemCount.collectAsState()
+  val cacheUsage by viewModel.cacheUsage.collectAsState()
+  val cacheLimit by viewModel.cacheLimit.collectAsState()
   val message by viewModel.message.collectAsState()
 
   var confirmErase by remember { mutableStateOf(false) }
@@ -173,6 +177,21 @@ fun SettingsScreen(
           title = "Vault usage",
           subtitle = "${formatBytes(usage)} across $itemCount items",
           iconTint = VaultColors.Mint,
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.Memory,
+          title = "Media cache on this device",
+          subtitle = "${formatBytes(cacheUsage)} used · up to ${formatBytes(cacheLimit)}. " +
+            "Streamed media is evicted automatically; saved files are never touched.",
+          iconTint = VaultColors.Amber,
+        )
+        VaultSeparator()
+        VaultListRow(
+          icon = Icons.Filled.DeleteSweep,
+          title = "Clear media cache",
+          subtitle = "Frees device space — nothing is removed from Telegram",
+          onClick = viewModel::clearCache,
         )
       }
     }
