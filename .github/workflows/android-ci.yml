@@ -46,17 +46,26 @@ jobs:
       - name: Publish lint findings
         if: failure()
         run: |
-          set +e
-          files=$(find . -path ./\.git -prune -o \( -name "lint-results*.txt" -o -name "lint-results*.xml" \) -print)
-          echo "found reports:"; echo "$files"
-          for f in $files; do
-            echo "=== $f"
-            head -120 "$f"
-          done
-          txt=$(echo "$files" | grep '\.txt$' | head -1)
-          if [ -n "$txt" ]; then
-            awk '/^[^ ]/ {file=$0} /Error|Fatal/ {print "::error file=" file "::" $0}' "$txt" | head -25
-          fi
+          python3 - <<'PYEOF'
+          import glob, os, xml.etree.ElementTree as ET
+          reports = glob.glob('**/build/reports/lint-results*.xml', recursive=True)
+          print('reports found:', reports)
+          for path in reports:
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception as exc:  # noqa: BLE001
+                  print('unparsable', path, exc)
+                  continue
+              for issue in root.iter('issue'):
+                  sev = issue.get('severity', '')
+                  if sev not in ('Error', 'Fatal'):
+                      continue
+                  loc = issue.find('location')
+                  f = loc.get('file', 'unknown') if loc is not None else 'unknown'
+                  line = loc.get('line', '1') if loc is not None else '1'
+                  msg = (issue.get('message') or '').replace('\n', ' ')
+                  print(f'::error file={os.path.relpath(f)},line={line}::{issue.get("id")}: {msg}')
+          PYEOF
 
       - name: Assemble debug and release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
