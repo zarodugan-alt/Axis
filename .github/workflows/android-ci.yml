@@ -46,13 +46,6 @@ jobs:
       - name: Assemble debug and release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
-      # Enable KVM for hardware-accelerated emulator boot on hosted Linux.
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
       # Launch the actual app in a clean emulator. This exercises Application,
       # Hilt, the database startup path, and the first Compose screen instead of
       # only verifying that instrumentation sources compile.
@@ -62,6 +55,11 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # Standard GitHub-hosted runners may not expose nested KVM, so use the
+          # software backend rather than leaving an AVD stuck during boot.
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest --stacktrace
 
