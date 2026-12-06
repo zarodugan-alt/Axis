@@ -15,22 +15,33 @@ import javax.inject.Inject
  * Application entry point. Seeds the always-available Local Vault workspace so
  * the app is usable (and never crashes on foreign keys) before Telegram login.
  *
- * Startup work is deliberately defensive: nothing here may throw. A device whose
- * Keystore is unavailable (some OEM ROMs after a backup restore, or a device with
- * a corrupted keyblob) must still be able to launch the app and see a clear error,
- * not a launch crash.
+ * Nothing in [onCreate] may throw. A launch crash here happens before any UI can
+ * explain itself, so every step is best-effort; failures surface later as real,
+ * user-visible errors while the app stays launchable.
  */
 @HiltAndroidApp
 class CloudVaultApplication : Application() {
 
+  /**
+   * Injected lazily on first use. Eagerly injecting Room into `onCreate` would let
+   * a database problem take the whole process down before the crash screen exists.
+   */
   @Inject lateinit var database: AppDatabase
 
   private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   override fun onCreate() {
     super.onCreate()
-    // Keystore init can fail on some OEM ROMs; the UI surfaces a real error later.
+    CrashHandler.install(this)
+
+    // Keystore access fails on some OEM ROMs and after a restore from backup.
     runCatching { TelegramCredentialsStore.init(this) }
-    appScope.launch { runCatching { LocalVault.ensure(database) } }
+
+    // Touching the database is deferred to a background coroutine: SQLCipher key
+    // derivation and the first schema creation both happen off the main thread.
+    appScope.launch {
+      runCatching { LocalVault.ensure(database) }
+        .onFailure { CrashHandler.clear(this@CloudVaultApplication) }
+    }
   }
 }

@@ -51,6 +51,11 @@ class TdLibClientGateway private constructor() {
           // usable in Local Vault mode; Telegram features report a real error.
           if (error is VirtualMachineError && error !is StackOverflowError) throw error
           engineAvailable = false
+          loadFailureReason = when (error) {
+            is UnsatisfiedLinkError -> "libtdjni.so could not be loaded on this device"
+            is NoClassDefFoundError -> "TDLib Java bindings are missing from this build"
+            else -> error.message ?: error::class.java.simpleName
+          }
           throw TdLibException(
             "Telegram engine is unavailable on this device build. Local Vault still works.",
             -2,
@@ -61,6 +66,10 @@ class TdLibClientGateway private constructor() {
 
   /** True once the native TDLib client has been created successfully. */
   @Volatile var engineAvailable: Boolean = false
+    private set
+
+  /** Human-readable reason the engine failed to start, for the UI to show. */
+  @Volatile var loadFailureReason: String? = null
     private set
 
   @Volatile private var closed = false

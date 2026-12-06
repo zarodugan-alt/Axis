@@ -187,6 +187,9 @@ class TelegramGatewayRepository(
   /** True once the native engine answered at least one request. */
   fun engineAvailable(): Boolean = gateway.engineAvailable
 
+  /** Why the engine is unavailable, when it is. Shown verbatim in the UI. */
+  fun engineFailureReason(): String? = gateway.loadFailureReason
+
   override suspend fun submitTdLibParameters(credentials: ApiCredentials) {
     withContext(AppDispatchers.io) {
       cachedCredentials = credentials
