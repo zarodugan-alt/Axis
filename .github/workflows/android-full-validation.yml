@@ -131,6 +131,7 @@ jobs:
             app/build/outputs/apk/release/*.apk
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-release.html
+            app/build/reports/android-instrumentation-diagnostics/**
             app/build/outputs/androidTest-results/connected/**
           if-no-files-found: warn
           retention-days: 14

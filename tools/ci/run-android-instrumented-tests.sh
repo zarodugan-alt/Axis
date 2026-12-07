@@ -39,6 +39,11 @@ PY
     grep -E -A 12 -B 4 'FATAL EXCEPTION|AndroidRuntime|Caused by:|Process:' "$crash_file" | tail -n 100 || true
   } > "$details_file"
 
+  diagnostics_dir="app/build/reports/android-instrumentation-diagnostics"
+  mkdir -p "$diagnostics_dir"
+  cp "$crash_file" "$diagnostics_dir/logcat-crash.txt"
+  cp "$details_file" "$diagnostics_dir/failure-details.txt"
+
   echo "::group::Android instrumentation failure details"
   cat "$details_file"
   echo "::endgroup::"
@@ -50,8 +55,29 @@ PY
     echo '```'
   } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-  grep -E 'FATAL EXCEPTION|Caused by:|AssertionError|ClassNotFoundException|NoClassDefFoundError|FAILED|Process: ' "$details_file" | tail -n 50 | while IFS= read -r line; do
-    echo "::error::$line"
+  python3 - "$crash_file" "$details_file" <<'PY' | while IFS= read -r line; do
+import pathlib
+import sys
+
+crash_path, details_path = map(pathlib.Path, sys.argv[1:])
+crash_lines = crash_path.read_text(errors="replace").splitlines()
+starts = [i for i, line in enumerate(crash_lines) if "FATAL EXCEPTION" in line]
+if starts:
+    start = starts[-1]
+    block = crash_lines[start:min(start + 36, len(crash_lines))]
+    summary = " | ".join(line.split("AndroidRuntime: ", 1)[-1] for line in block)
+    print("Crash stack excerpt: " + summary[:6000])
+
+for line in details_path.read_text(errors="replace").splitlines():
+    if any(token in line for token in ("ClassNotFoundException", "NoClassDefFoundError", "AssertionError")):
+        print("Test diagnostic: " + line[:1000])
+PY
+    # Escape GitHub workflow-command control characters and keep the full crash
+    # reason plus leading stack frames in one annotation for API visibility.
+    line=${line//'%'/'%25'}
+    line=${line//$'\r'/'%0D'}
+    line=${line//$'\n'/'%0A'}
+    echo "::error title=Android crash/test cause::$line"
   done
 fi
 
