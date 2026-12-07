@@ -12,6 +12,11 @@ onwards is `arm64-v8a`:
 | `app-x86_64-*.apk` | Emulators and rare Intel tablets. |
 | `app-universal-*.apk` | Fallback. Works everywhere, but is ~60 MB because it carries all three native libraries. |
 
+GitHub downloads each Actions artifact as a **ZIP archive**. Extract it first,
+then install one `.apk` file from inside; do not try to install the ZIP or the
+entire set of per-ABI APKs. If unsure which architecture to choose, use the
+universal APK.
+
 To check your phone's ABI:
 
 ```bash

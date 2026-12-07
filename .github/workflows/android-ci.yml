@@ -68,6 +68,24 @@ jobs:
           CLOUDVAULT_SIGNING_KEY_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_KEY_PASSWORD }}
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
+      - name: Preflight release APK signatures, alignment, SDK and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          if ((${#apks[@]} == 0)); then
+            echo "No release APKs were produced" >&2
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            echo "--- $apk ---"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$apk"
+            "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$apk"
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          done
+
       # Launch the actual app in a clean emulator. Keep this manual because
       # the standard hosted runner currently times out before its AVD boots;
       # the test sources are still compiled on every push.
