@@ -26,7 +26,23 @@ class SqlCipherOpenHelper(
 /**
  * Builds a SQLCipher-encrypted [SupportSQLiteOpenHelper.Factory] for Room.
  */
+private object SqlCipherNativeLibrary {
+  @Volatile private var loaded = false
+
+  @Synchronized
+  fun load() {
+    if (!loaded) {
+      System.loadLibrary("sqlcipher")
+      loaded = true
+    }
+  }
+}
+
 fun sqlCipherDriverFactory(passphrase: String): SupportSQLiteOpenHelper.Factory {
+  // sqlcipher-android intentionally does not load its JNI library for the app.
+  // Load it before SupportOpenHelperFactory opens a connection, otherwise the
+  // first Room query crashes with UnsatisfiedLinkError from SQLiteConnection.
+  SqlCipherNativeLibrary.load()
   return SupportOpenHelperFactory(
     passphrase.toByteArray(Charsets.UTF_8),
     SqlCipherOpenHelper(passphrase),

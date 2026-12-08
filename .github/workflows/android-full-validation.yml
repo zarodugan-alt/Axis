@@ -107,6 +107,14 @@ jobs:
             grep -q "^sdkVersion:'24'" <<< "$metadata"
             grep -q "^targetSdkVersion:'35'" <<< "$metadata"
             grep -q '^launchable-activity:' <<< "$metadata"
+            for abi in armeabi-v7a arm64-v8a x86_64; do
+              if grep -q "native-code:.*'$abi'" <<< "$metadata"; then
+                unzip -Z1 "$apk" | grep -Fxq "lib/$abi/libsqlcipher.so" || {
+                  echo "Missing SQLCipher native library for $abi in $apk" >&2
+                  exit 1
+                }
+              fi
+            done
           done
 
       - name: Launch app and run Compose instrumentation tests on Android emulator
