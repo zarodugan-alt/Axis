@@ -15,10 +15,19 @@ sealed class AuthorizationState {
   /** Waiting for the user's phone number. */
   data class WaitingForPhoneNumber(val phoneNumber: String? = null) : AuthorizationState()
 
-  /** Waiting for the SMS/voice code. */
+  /** Waiting for a login code through the channel selected by Telegram. */
   data class WaitingForCode(
     val phoneNumber: String,
+    /** Current channel selected by Telegram (Telegram message, SMS, call, etc.). */
+    val deliveryMethod: AuthenticationCodeDeliveryMethod = AuthenticationCodeDeliveryMethod.UNKNOWN,
+    /** Channel Telegram may use for a resend after the timeout, or null if unavailable. */
+    val nextDeliveryMethod: AuthenticationCodeDeliveryMethod? = null,
+    /** Remaining seconds before a resend is permitted. */
     val timeout: Long? = null,
+    /** Length for numeric code types; word/phrase codes have no fixed numeric length. */
+    val codeLength: Int? = null,
+    /** Optional hint prefix for SMS word or phrase codes. */
+    val codeHint: String? = null,
   ) : AuthorizationState()
 
   /** Another device must confirm the login. */

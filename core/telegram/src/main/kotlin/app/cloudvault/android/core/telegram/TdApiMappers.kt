@@ -1,5 +1,6 @@
 package app.cloudvault.android.core.telegram
 
+import app.cloudvault.android.core.model.AuthenticationCodeDeliveryMethod
 import app.cloudvault.android.core.model.AuthorizationState
 import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
@@ -27,11 +28,31 @@ class TdApiMappers {
     is TdApi.AuthorizationStateWaitTdlibParameters -> AuthorizationState.Initializing
     is TdApi.AuthorizationStateWaitPhoneNumber ->
       AuthorizationState.WaitingForPhoneNumber(phoneNumber = null)
-    is TdApi.AuthorizationStateWaitCode ->
+    is TdApi.AuthorizationStateWaitCode -> {
+      val info = state.codeInfo
+      val currentType = info?.type
+      val hint = when (currentType) {
+        is TdApi.AuthenticationCodeTypeSmsWord -> currentType.firstLetter
+        is TdApi.AuthenticationCodeTypeSmsPhrase -> currentType.firstWord
+        else -> null
+      }
       AuthorizationState.WaitingForCode(
-        phoneNumber = state.codeInfo?.phoneNumber ?: "",
-        timeout = state.codeInfo?.timeout?.toLong(),
+        phoneNumber = info?.phoneNumber.orEmpty(),
+        deliveryMethod = currentType.toDeliveryMethod(),
+        nextDeliveryMethod = info?.nextType.toDeliveryMethodOrNull(),
+        timeout = info?.timeout?.toLong(),
+        codeLength = when (currentType) {
+          is TdApi.AuthenticationCodeTypeTelegramMessage -> currentType.length
+          is TdApi.AuthenticationCodeTypeSms -> currentType.length
+          is TdApi.AuthenticationCodeTypeCall -> currentType.length
+          is TdApi.AuthenticationCodeTypeMissedCall -> currentType.length
+          is TdApi.AuthenticationCodeTypeFirebaseAndroid -> currentType.length
+          is TdApi.AuthenticationCodeTypeFirebaseIos -> currentType.length
+          else -> null
+        },
+        codeHint = hint?.takeIf { it.isNotBlank() },
       )
+    }
     is TdApi.AuthorizationStateWaitOtherDeviceConfirmation ->
       AuthorizationState.WaitingForOtherDeviceConfirmation
     is TdApi.AuthorizationStateWaitRegistration ->
@@ -350,4 +371,23 @@ class TdApiMappers {
     )
     private val UPLOAD_MARKER_REGEX = Regex("cv1:[0-9a-fA-F\\-]{36}")
   }
+}
+
+private fun TdApi.AuthenticationCodeType?.toDeliveryMethodOrNull(): AuthenticationCodeDeliveryMethod? =
+  this?.toDeliveryMethod()
+
+private fun TdApi.AuthenticationCodeType?.toDeliveryMethod(): AuthenticationCodeDeliveryMethod = when (this) {
+  is TdApi.AuthenticationCodeTypeTelegramMessage -> AuthenticationCodeDeliveryMethod.TELEGRAM_MESSAGE
+  is TdApi.AuthenticationCodeTypeSms -> AuthenticationCodeDeliveryMethod.SMS
+  is TdApi.AuthenticationCodeTypeSmsWord -> AuthenticationCodeDeliveryMethod.SMS_WORD
+  is TdApi.AuthenticationCodeTypeSmsPhrase -> AuthenticationCodeDeliveryMethod.SMS_PHRASE
+  is TdApi.AuthenticationCodeTypeCall -> AuthenticationCodeDeliveryMethod.PHONE_CALL
+  is TdApi.AuthenticationCodeTypeFlashCall -> AuthenticationCodeDeliveryMethod.FLASH_CALL
+  is TdApi.AuthenticationCodeTypeMissedCall -> AuthenticationCodeDeliveryMethod.MISSED_CALL
+  is TdApi.AuthenticationCodeTypeFragment -> AuthenticationCodeDeliveryMethod.FRAGMENT
+  is TdApi.AuthenticationCodeTypeFirebaseAndroid,
+  is TdApi.AuthenticationCodeTypeFirebaseIos,
+  -> AuthenticationCodeDeliveryMethod.FIREBASE
+  null -> AuthenticationCodeDeliveryMethod.UNKNOWN
+  else -> AuthenticationCodeDeliveryMethod.UNKNOWN
 }

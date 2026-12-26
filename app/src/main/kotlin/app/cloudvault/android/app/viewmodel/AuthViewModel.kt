@@ -52,11 +52,7 @@ class AuthViewModel @Inject constructor(
     }
     viewModelScope.launch {
       authorizationUseCase.authorizationState.collect { state ->
-        if (state is AuthorizationState.RecoverableError) {
-          _error.value = state.message
-        } else if (state is AuthorizationState.Ready) {
-          _error.value = null
-        }
+        _error.value = (state as? AuthorizationState.RecoverableError)?.message
       }
     }
   }
@@ -99,6 +95,14 @@ class AuthViewModel @Inject constructor(
     viewModelScope.launch {
       _busy.value = true
       authorizationUseCase.submitPhoneNumber(normalizePhone(phone))
+      _busy.value = false
+    }
+  }
+
+  fun onResendCode() {
+    viewModelScope.launch {
+      _busy.value = true
+      authorizationUseCase.resendAuthenticationCode()
       _busy.value = false
     }
   }

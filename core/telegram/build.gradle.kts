@@ -30,4 +30,6 @@ dependencies {
   api(project(":tdlib-bindings"))
   api(libs.kotlin.stdlib)
   api(libs.kotlinx.coroutines.core)
+
+  testImplementation(libs.junit)
 }

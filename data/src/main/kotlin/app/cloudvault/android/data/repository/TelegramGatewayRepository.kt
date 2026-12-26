@@ -279,6 +279,18 @@ class TelegramGatewayRepository(
     }
   }
 
+  override suspend fun resendAuthenticationCode() {
+    withContext(AppDispatchers.io) {
+      runCatching {
+        gateway.execute(TdApi.ResendAuthenticationCode())
+      }.onFailure { err ->
+        _state.value = AuthorizationState.RecoverableError(
+          sanitizeError(err, "Telegram could not resend the login code yet"),
+        )
+      }
+    }
+  }
+
   override suspend fun checkAuthenticationCode(code: String) {
     withContext(AppDispatchers.io) {
       runCatching {

@@ -69,6 +69,22 @@ device/app identifiers.
   an incompatible existing database.
 - Previous local workspace is never silently deleted.
 
+### If the login code does not arrive
+
+Telegram chooses how to deliver each login code. It commonly sends the code as a
+message inside Telegram to an already signed-in device rather than as an SMS.
+Check Telegram's verified service chat on any active session first. The sign-in
+screen now shows the delivery method reported by TDLib and, when Telegram makes
+another method available, offers a resend button after its server-provided
+wait. SMS, voice-call, and email delivery are only available when Telegram
+selects them; the app cannot force Telegram to send an SMS or bypass Telegram's
+rate limits.
+
+Enter the phone number in full international format, including `+` and the
+country calling code. Verify that the API ID and hash are from the same app
+created at my.telegram.org. Never share the API hash, verification code, or
+Telegram two-step password when asking for support.
+
 ### Masking
 
 - API hash masked everywhere in UI (only last 4 chars shown).

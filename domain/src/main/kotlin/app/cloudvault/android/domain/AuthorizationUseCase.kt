@@ -37,6 +37,9 @@ interface AuthorizationUseCase {
   /** Submit email verification code. */
   suspend fun checkEmailCode(code: String)
 
+  /** Request the next available login-code delivery method after TDLib's timeout. */
+  suspend fun resendAuthenticationCode()
+
   /** Submit a login code. */
   suspend fun checkAuthenticationCode(code: String)
 

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,9 +54,9 @@ import app.cloudvault.android.app.viewmodel.AuthViewModel
 import app.cloudvault.android.core.designsystem.component.VaultBanner
 import app.cloudvault.android.core.designsystem.component.VaultButton
 import app.cloudvault.android.core.designsystem.component.VaultTextField
-import app.cloudvault.android.core.designsystem.component.VaultTextButton
 import app.cloudvault.android.core.designsystem.theme.Space
 import app.cloudvault.android.core.designsystem.theme.VaultColors
+import app.cloudvault.android.core.model.AuthenticationCodeDeliveryMethod
 import app.cloudvault.android.core.model.AuthorizationState
 
 /**
@@ -122,7 +123,7 @@ fun AuthorizationScreen(
       is AuthorizationState.WaitingForPhoneNumber -> {
         AuthHeading(
           title = "Enter your phone number",
-          body = "We'll send a login code to your Telegram account. Include your country code.",
+          body = "Use the full international number with + and the country calling code (for example, +44 20 1234 5678). Telegram may deliver the login code inside Telegram on another signed-in device instead of by SMS.",
         )
         var phone by rememberSaveable { mutableStateOf("") }
         Spacer(Modifier.height(18.dp))
@@ -130,7 +131,7 @@ fun AuthorizationScreen(
           value = phone,
           onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(18) },
           label = "Phone number",
-          placeholder = "+1 555 0100",
+          placeholder = "+44 20 1234 5678",
           leadingIcon = { Icon(Icons.Filled.PhoneIphone, contentDescription = null) },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
         )
@@ -147,27 +148,58 @@ fun AuthorizationScreen(
       is AuthorizationState.WaitingForCode -> {
         AuthHeading(
           title = "Enter the login code",
-          body = "We sent a code to ${current.phoneNumber.ifBlank { "your Telegram app" }}.",
+          body = current.deliveryMethod.instructions(current.phoneNumber, current.codeHint),
           icon = Icons.Filled.Sms,
         )
         var code by rememberSaveable { mutableStateOf("") }
+        var secondsLeft by remember(current.timeout) {
+          mutableIntStateOf((current.timeout ?: 0L).coerceIn(0L, 3600L).toInt())
+        }
+        LaunchedEffect(current.timeout) {
+          while (secondsLeft > 0) {
+            kotlinx.coroutines.delay(1_000)
+            secondsLeft -= 1
+          }
+        }
+        val numericCode = current.deliveryMethod !in setOf(
+          AuthenticationCodeDeliveryMethod.SMS_WORD,
+          AuthenticationCodeDeliveryMethod.SMS_PHRASE,
+        )
         Spacer(Modifier.height(18.dp))
         VaultTextField(
           value = code,
-          onValueChange = { code = it.filter(Char::isDigit).take(6) },
+          onValueChange = {
+            code = if (numericCode) it.filter(Char::isDigit).take(current.codeLength ?: 10) else it.take(64)
+          },
           label = "Code",
-          placeholder = "12345",
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+          placeholder = current.codeHint ?: if (numericCode) "12345" else "Enter the word or phrase",
+          keyboardOptions = KeyboardOptions(
+            keyboardType = if (numericCode) KeyboardType.NumberPassword else KeyboardType.Text,
+            imeAction = ImeAction.Done,
+          ),
         )
         Spacer(Modifier.height(16.dp))
         VaultButton(
           label = "Verify code",
           onClick = { viewModel.onSubmitCode(code) },
-          enabled = code.length >= 4 && !busy,
+          enabled = (if (numericCode) code.length >= (current.codeLength ?: 4) else code.isNotBlank()) && !busy,
           loading = busy,
           modifier = Modifier.fillMaxWidth(),
         )
-        VaultTextButton(label = "Use a different number", onClick = { viewModel.onRetry() })
+        current.nextDeliveryMethod?.let { nextMethod ->
+          val resendLabel = if (secondsLeft > 0) {
+            "Request ${nextMethod.shortName} in ${secondsLeft}s"
+          } else {
+            "Request code by ${nextMethod.shortName}"
+          }
+          TextButton(
+            onClick = viewModel::onResendCode,
+            enabled = secondsLeft == 0 && !busy,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(resendLabel, color = VaultColors.SignalBlue)
+          }
+        }
       }
 
       is AuthorizationState.WaitingForPassword -> {
@@ -331,6 +363,38 @@ private fun AuthHeading(title: String, body: String, icon: ImageVector? = null) 
     color = VaultColors.TextSecondary,
     textAlign = TextAlign.Start,
   )
+}
+
+private val AuthenticationCodeDeliveryMethod.shortName: String
+  get() = when (this) {
+    AuthenticationCodeDeliveryMethod.TELEGRAM_MESSAGE -> "Telegram"
+    AuthenticationCodeDeliveryMethod.SMS -> "SMS"
+    AuthenticationCodeDeliveryMethod.SMS_WORD -> "SMS word"
+    AuthenticationCodeDeliveryMethod.SMS_PHRASE -> "SMS phrase"
+    AuthenticationCodeDeliveryMethod.PHONE_CALL -> "phone call"
+    AuthenticationCodeDeliveryMethod.FLASH_CALL -> "flash call"
+    AuthenticationCodeDeliveryMethod.MISSED_CALL -> "missed call"
+    AuthenticationCodeDeliveryMethod.FRAGMENT -> "Fragment"
+    AuthenticationCodeDeliveryMethod.FIREBASE -> "phone verification"
+    AuthenticationCodeDeliveryMethod.UNKNOWN -> "another method"
+  }
+
+private fun AuthenticationCodeDeliveryMethod.instructions(phoneNumber: String, codeHint: String?): String {
+  val number = phoneNumber.ifBlank { "the number you entered" }
+  val hint = codeHint?.let { " (Telegram's hint: $it)" }.orEmpty()
+  return when (this) {
+    AuthenticationCodeDeliveryMethod.TELEGRAM_MESSAGE ->
+      "Telegram sent the code in a Telegram message, usually the verified Telegram service chat. Check Telegram on an already signed-in device; this is not an SMS to $number."
+    AuthenticationCodeDeliveryMethod.SMS -> "Telegram sent an SMS to $number. Check that number's messages and spam/blocked folders."
+    AuthenticationCodeDeliveryMethod.SMS_WORD -> "Telegram sent a word by SMS to $number. Enter the word shown in the message$hint."
+    AuthenticationCodeDeliveryMethod.SMS_PHRASE -> "Telegram sent a phrase by SMS to $number. Enter the phrase shown in the message$hint."
+    AuthenticationCodeDeliveryMethod.PHONE_CALL -> "Telegram is delivering the code in a phone call to $number. Answer the call and enter the spoken digits."
+    AuthenticationCodeDeliveryMethod.FLASH_CALL -> "Telegram is verifying $number with a brief call. Check the incoming caller number and follow the code instructions shown by Telegram."
+    AuthenticationCodeDeliveryMethod.MISSED_CALL -> "Telegram is verifying $number with a missed call. Use the caller-number digits as directed by Telegram."
+    AuthenticationCodeDeliveryMethod.FRAGMENT -> "Telegram says this code is available through Fragment for the phone number's owner."
+    AuthenticationCodeDeliveryMethod.FIREBASE -> "Telegram selected phone verification for $number. Check for an SMS or call and make sure this app has network access."
+    AuthenticationCodeDeliveryMethod.UNKNOWN -> "Check Telegram on any already signed-in device first, then check SMS and calls for $number. Telegram chooses the delivery method."
+  }
 }
 
 @Composable
