@@ -240,6 +240,12 @@ fun ProviderDetailScreen(
                     Spacer(Modifier.width(12.dp))
                     Text("Get a ${cfg.provider.label} key", style = AxisType.Body, color = AccentCyan)
                 }
+                Text(
+                    "Opens the provider's console. AXIS has no SMS step of its " +
+                        "own — if the console texts you a code, that code is theirs.",
+                    style = AxisType.Caption,
+                    color = TextSecondary
+                )
             }
 
             // --------------------------------------------------- test + state

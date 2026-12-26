@@ -142,7 +142,7 @@ class UrlConnectionAxisHttp(
     private fun errorMessage(code: Int, body: String?): String {
         val raw = body?.take(400).orEmpty()
         val hint = when (code) {
-            401, 403 -> " — key rejected"
+            401, 403 -> " — key rejected or the provider account is not verified yet"
             429 -> " — rate limited"
             404 -> " — model or endpoint not found"
             500, 502, 503, 504 -> " — provider is down"
