@@ -126,20 +126,32 @@ fun AuthorizationScreen(
           body = "Use the full international number with + and the country calling code (for example, +44 20 1234 5678). Telegram may deliver the login code inside Telegram on another signed-in device instead of by SMS.",
         )
         var phone by rememberSaveable { mutableStateOf("") }
+        val phoneDigitCount = phone.count(Char::isDigit)
+        val phoneIsInternational = phone.startsWith("+") && phoneDigitCount in 8..15
         Spacer(Modifier.height(18.dp))
         VaultTextField(
           value = phone,
-          onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(18) },
+          onValueChange = {
+            phone = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '+' && index == 0) }.take(16)
+          },
           label = "Phone number",
           placeholder = "+44 20 1234 5678",
           leadingIcon = { Icon(Icons.Filled.PhoneIphone, contentDescription = null) },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
         )
+        if (phone.isNotBlank() && !phoneIsInternational) {
+          Spacer(Modifier.height(6.dp))
+          Text(
+            "Include +, country calling code, and 8–15 digits.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
         Spacer(Modifier.height(16.dp))
         VaultButton(
           label = "Send code",
           onClick = { viewModel.onSubmitPhone(phone) },
-          enabled = phone.count { it.isDigit() } >= 6 && !busy,
+          enabled = phoneIsInternational && !busy,
           loading = busy,
           modifier = Modifier.fillMaxWidth(),
         )

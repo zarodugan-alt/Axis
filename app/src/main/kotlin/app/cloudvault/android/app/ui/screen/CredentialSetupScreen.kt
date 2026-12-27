@@ -128,7 +128,7 @@ fun CredentialSetupScreen(
 
     VaultTextField(
       value = apiId,
-      onValueChange = { apiId = it.filter { ch -> ch.isDigit() }.take(12) },
+      onValueChange = { apiId = it.filter { ch -> ch.isDigit() }.take(10) },
       label = "API ID",
       placeholder = "1234567",
       modifier = Modifier.testTag("apiIdField"),
@@ -139,7 +139,7 @@ fun CredentialSetupScreen(
       value = apiHash,
       onValueChange = { apiHash = it.trim() },
       label = "API Hash",
-      placeholder = "0123456789abcdef0123456789abcdef",
+      placeholder = "Paste the full API hash from my.telegram.org",
       modifier = Modifier.testTag("apiHashField"),
       visualTransformation = if (revealHash) VisualTransformation.None else PasswordVisualTransformation(),
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -152,6 +152,12 @@ fun CredentialSetupScreen(
           )
         }
       },
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+      "Use the complete hash for this API ID (at least 16 characters).",
+      style = MaterialTheme.typography.labelSmall,
+      color = VaultColors.TextMuted,
     )
 
     if (error != null) {

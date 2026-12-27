@@ -80,8 +80,10 @@ class TelegramCredentialsStore private constructor(
           "API ID must be a positive integer within TDLib's accepted range.",
         )
       }
-      if (credentials.apiHash.isBlank()) {
-        return CredentialValidationResult.Invalid("API hash must not be empty.")
+      if (credentials.apiHash.trim().length < ApiCredentials.MIN_API_HASH_LENGTH) {
+        return CredentialValidationResult.Invalid(
+          "API hash looks incomplete. Copy the full hash from my.telegram.org for this API ID.",
+        )
       }
       return CredentialValidationResult.Valid
     }

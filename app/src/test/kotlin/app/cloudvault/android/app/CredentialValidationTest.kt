@@ -29,6 +29,12 @@ class CredentialValidationTest {
   }
 
   @Test
+  fun `rejects an incomplete api hash`() {
+    val result = TelegramCredentialsStore.validateCredentials(ApiCredentials(123456, "short"))
+    assertThat(result).isInstanceOf(CredentialValidationResult.Invalid::class.java)
+  }
+
+  @Test
   fun `masks hash in ui`() {
     val creds = ApiCredentials(1, "0123456789abcdef0123456789abcdef0123456789")
     assertThat(creds.maskedHash()).contains("****")

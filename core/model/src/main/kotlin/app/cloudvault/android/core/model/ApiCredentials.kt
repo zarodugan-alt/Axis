@@ -18,11 +18,13 @@ data class ApiCredentials(
     const val MIN_API_ID = 1L
     /** Maximum valid API ID value (signed 32-bit range used by TDLib). */
     const val MAX_API_ID = 2_147_483_647L
+    /** Minimum useful API hash length; catches obvious partial clipboard pastes. */
+    const val MIN_API_HASH_LENGTH = 16
   }
 
   /** Returns true when both fields pass basic local format validation. */
   fun isWellFormed(): Boolean =
-    apiId in MIN_API_ID..MAX_API_ID && apiHash.isNotBlank()
+    apiId in MIN_API_ID..MAX_API_ID && apiHash.trim().length >= MIN_API_HASH_LENGTH
 
   /** Masked representation safe for UI/logging. Never exposes the raw hash. */
   fun maskedHash(): String {
