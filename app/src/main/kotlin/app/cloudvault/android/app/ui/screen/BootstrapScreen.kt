@@ -78,7 +78,7 @@ fun BootstrapScreen(
       is AuthorizationState.WaitingForRegistration,
       is AuthorizationState.WaitingForEmailAddress,
       is AuthorizationState.WaitingForEmailCode,
-      AuthorizationState.WaitingForOtherDeviceConfirmation,
+      is AuthorizationState.WaitingForOtherDeviceConfirmation,
       AuthorizationState.Initializing,
       -> {
         // Give the engine a moment to settle before routing to auth.

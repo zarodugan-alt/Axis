@@ -32,6 +32,7 @@ androidxSqlite = "2.4.0"
 
 # Compose UI / Images
 coil = "2.7.0"
+zxing = "3.5.3"
 
 # DI / Database / Testing
 hilt = "2.59"
@@ -145,6 +146,7 @@ androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", 
 # --- Coil ---
 coil-kt = { group = "io.coil-kt", name = "coil", version.ref = "coil" }
 coil-kt-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 coil-kt-svg = { group = "io.coil-kt", name = "coil-svg", version.ref = "coil" }
 
 # --- Media3 ---

@@ -54,7 +54,7 @@ class TdApiMappers {
       )
     }
     is TdApi.AuthorizationStateWaitOtherDeviceConfirmation ->
-      AuthorizationState.WaitingForOtherDeviceConfirmation
+      AuthorizationState.WaitingForOtherDeviceConfirmation(state.link)
     is TdApi.AuthorizationStateWaitRegistration ->
       AuthorizationState.WaitingForRegistration(
         termsOfService = state.termsOfService?.text?.text,

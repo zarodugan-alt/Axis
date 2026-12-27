@@ -291,6 +291,30 @@ class TelegramGatewayRepository(
     }
   }
 
+  override suspend fun requestQrCodeAuthentication() {
+    withContext(AppDispatchers.io) {
+      runCatching {
+        gateway.execute(TdApi.RequestQrCodeAuthentication(LongArray(0)))
+      }.onFailure { err ->
+        _state.value = AuthorizationState.RecoverableError(
+          sanitizeError(err, "Telegram could not start QR sign-in"),
+        )
+      }
+    }
+  }
+
+  override suspend fun cancelQrCodeAuthentication() {
+    withContext(AppDispatchers.io) {
+      _state.value = AuthorizationState.Initializing
+      runCatching { gateway.close() }
+      // A QR token belongs to the unauthenticated TDLib session. Delete that
+      // temporary session so a fresh client returns to phone-number entry.
+      runCatching { File(context.filesDir, "tdlib_db").deleteRecursively() }
+      parametersSubmittedForCurrentClient = false
+      initialize()
+    }
+  }
+
   override suspend fun checkAuthenticationCode(code: String) {
     withContext(AppDispatchers.io) {
       runCatching {

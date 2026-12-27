@@ -158,6 +158,7 @@ dependencies {
 
   implementation(libs.coil.kt)
   implementation(libs.coil.kt.compose)
+  implementation(libs.zxing.core)
 
   // Media3 playback
   implementation(libs.media3.exoplayer)

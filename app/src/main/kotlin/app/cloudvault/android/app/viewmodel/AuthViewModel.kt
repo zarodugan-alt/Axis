@@ -99,6 +99,22 @@ class AuthViewModel @Inject constructor(
     }
   }
 
+  fun onRequestQrCode() {
+    viewModelScope.launch {
+      _busy.value = true
+      authorizationUseCase.requestQrCodeAuthentication()
+      _busy.value = false
+    }
+  }
+
+  fun onCancelQrCode() {
+    viewModelScope.launch {
+      _busy.value = true
+      authorizationUseCase.cancelQrCodeAuthentication()
+      _busy.value = false
+    }
+  }
+
   fun onResendCode() {
     viewModelScope.launch {
       _busy.value = true

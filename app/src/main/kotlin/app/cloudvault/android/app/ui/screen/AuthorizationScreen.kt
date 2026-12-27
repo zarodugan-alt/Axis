@@ -1,5 +1,7 @@
 package app.cloudvault.android.app.ui.screen
 
+import android.app.Activity
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.PhoneIphone
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,12 +48,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import app.cloudvault.android.app.ui.common.TelegramLoginQrCode
 import app.cloudvault.android.app.viewmodel.AuthViewModel
 import app.cloudvault.android.core.designsystem.component.VaultBanner
 import app.cloudvault.android.core.designsystem.component.VaultButton
@@ -111,13 +117,34 @@ fun AuthorizationScreen(
       }
 
       is AuthorizationState.Initializing -> AuthLoading("Starting Telegram engine…")
-      AuthorizationState.WaitingForOtherDeviceConfirmation -> {
+      is AuthorizationState.WaitingForOtherDeviceConfirmation -> {
+        val activity = LocalContext.current as? Activity
+        DisposableEffect(activity?.window) {
+          val window = activity?.window
+          val wasSecure = window?.attributes?.flags
+            ?.and(WindowManager.LayoutParams.FLAG_SECURE)
+            ?.let { it != 0 } == true
+          window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+          onDispose {
+            if (!wasSecure) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+          }
+        }
         AuthHeading(
-          title = "Confirm on your phone",
-          body = "Open Telegram on another device and approve this login from the Active Sessions screen.",
+          title = "Sign in with your Telegram account",
+          body = "On a device already signed in to Telegram, open Settings → Devices → Link Desktop Device, then scan this QR code. No SMS is needed.",
+          icon = Icons.Filled.QrCode2,
         )
         Spacer(Modifier.height(20.dp))
-        AuthLoading("Waiting for confirmation…")
+        TelegramLoginQrCode(link = current.link, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(16.dp))
+        AuthLoading("Waiting for Telegram approval…")
+        TextButton(
+          onClick = viewModel::onCancelQrCode,
+          enabled = !busy,
+          modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+          Text("Use phone number instead", color = VaultColors.SignalBlue)
+        }
       }
 
       is AuthorizationState.WaitingForPhoneNumber -> {
@@ -155,6 +182,13 @@ fun AuthorizationScreen(
           loading = busy,
           modifier = Modifier.fillMaxWidth(),
         )
+        TextButton(
+          onClick = viewModel::onRequestQrCode,
+          enabled = !busy,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text("Sign in with Telegram QR code", color = VaultColors.SignalBlue)
+        }
       }
 
       is AuthorizationState.WaitingForCode -> {

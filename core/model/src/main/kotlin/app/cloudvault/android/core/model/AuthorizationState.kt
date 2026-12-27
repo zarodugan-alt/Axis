@@ -30,8 +30,8 @@ sealed class AuthorizationState {
     val codeHint: String? = null,
   ) : AuthorizationState()
 
-  /** Another device must confirm the login. */
-  object WaitingForOtherDeviceConfirmation : AuthorizationState()
+  /** A Telegram account already signed in elsewhere can approve this QR login. */
+  data class WaitingForOtherDeviceConfirmation(val link: String) : AuthorizationState()
 
   /** Waiting for the user to register (first name, last name). */
   data class WaitingForRegistration(val termsOfService: String? = null) : AuthorizationState()

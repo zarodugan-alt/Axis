@@ -40,6 +40,12 @@ interface AuthorizationUseCase {
   /** Request the next available login-code delivery method after TDLib's timeout. */
   suspend fun resendAuthenticationCode()
 
+  /** Start Telegram's QR login flow using an already signed-in Telegram session. */
+  suspend fun requestQrCodeAuthentication()
+
+  /** Abandon an unapproved QR login and restart at phone entry. */
+  suspend fun cancelQrCodeAuthentication()
+
   /** Submit a login code. */
   suspend fun checkAuthenticationCode(code: String)
 

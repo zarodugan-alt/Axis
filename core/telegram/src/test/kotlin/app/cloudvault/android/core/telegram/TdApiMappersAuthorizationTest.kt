@@ -31,6 +31,16 @@ class TdApiMappersAuthorizationTest {
   }
 
   @Test
+  fun `qr authorization preserves Telegram link for scanning`() {
+    val link = "tg://login?token=short-lived-token"
+    val mapped = mappers.toAuthorizationState(
+      TdApi.AuthorizationStateWaitOtherDeviceConfirmation(link),
+    ) as AuthorizationState.WaitingForOtherDeviceConfirmation
+
+    assertEquals(link, mapped.link)
+  }
+
+  @Test
   fun `wait code preserves word code hint`() {
     val mapped = mappers.toAuthorizationState(
       TdApi.AuthorizationStateWaitCode(
