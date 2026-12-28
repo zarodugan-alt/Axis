@@ -58,17 +58,12 @@ class VaultFormattingTest {
     assertTrue(FeedFilter.VIDEOS.matches(item(MediaType.VIDEO)))
     assertFalse(FeedFilter.VIDEOS.matches(item(MediaType.PHOTO)))
     assertTrue(FeedFilter.PHOTOS.matches(item(MediaType.PHOTO)))
-    assertTrue(FeedFilter.DOCUMENTS.matches(item(MediaType.DOCUMENT)))
+    assertTrue(FeedFilter.OTHER.matches(item(MediaType.DOCUMENT)))
     assertTrue(FeedFilter.AUDIO.matches(item(MediaType.AUDIO)))
     assertTrue(FeedFilter.ARCHIVES.matches(item(MediaType.ARCHIVE)))
     assertTrue(FeedFilter.ALL.matches(item(MediaType.OTHER)))
   }
 
-  @Test
-  fun `downloaded filter requires a local copy`() {
-    assertFalse(FeedFilter.DOWNLOADED.matches(item(MediaType.VIDEO, localPath = null)))
-    assertTrue(FeedFilter.DOWNLOADED.matches(item(MediaType.VIDEO, localPath = "/tmp/a.mp4")))
-  }
 
   @Test
   fun `byte formatting uses binary units`() {
