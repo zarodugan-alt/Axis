@@ -12,15 +12,14 @@ import org.junit.Test
 class RoomMigrationTest {
 
   @Test
-  fun `schema version is 1`() {
-    assertEquals(1, AppDatabase.SCHEMA_VERSION)
+  fun `schema version is 2 and generated implementation exists`() {
+    assertEquals(2, AppDatabase.SCHEMA_VERSION)
     val implClass = Class.forName("${AppDatabase::class.java.name}_Impl")
     assertNotNull(implClass)
   }
 
   @Test
-  fun `destructive migration is not the default`() {
-    // AppDatabase provides non-destructive Migration objects only.
-    assertTrue(AppDatabase.FUTURE_MIGRATIONS.isEmpty())
+  fun `version 1 migrates non-destructively to version 2`() {
+    assertTrue(AppDatabase.FUTURE_MIGRATIONS.any { it.startVersion == 1 && it.endVersion == 2 })
   }
 }
