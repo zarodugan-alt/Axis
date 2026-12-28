@@ -39,6 +39,10 @@ class SourceSyncEngine(
         when (update) {
           is TdApi.UpdateNewMessage -> {
             val msg = update.message ?: return@collect
+            // A pending outgoing message uses a temporary ID. TransferCoordinator
+            // indexes its final server ID on UpdateMessageSendSucceeded; indexing
+            // this optimistic copy as well made each upload appear twice.
+            if (msg.isOutgoing && msg.sendingState != null) return@collect
             val src = sourceDao.findByChat(LocalVault.WORKSPACE_ID, msg.chatId)
             if (src != null && src.isConnected) {
               handleNewMessage(msg, src.localSourceId)
@@ -191,6 +195,7 @@ class SourceSyncEngine(
       out.add(
         toEntity(mapped).copy(
           localFilePath = existing?.localFilePath,
+          thumbnailCachePath = existing?.thumbnailCachePath ?: mapped.thumbnailCachePath,
           sha256 = existing?.sha256 ?: mapped.sha256,
           createdAt = existing?.createdAt ?: now,
         ),
@@ -221,6 +226,7 @@ class SourceSyncEngine(
 
   /** Handle an updateNewMessage for incremental sync. */
   suspend fun handleNewMessage(message: TdApi.Message, sourceId: String) {
+    if (message.isOutgoing && message.sendingState != null) return
     withContext(AppDispatchers.io) {
       val existing = itemDao.findByTelegramIdentity(message.chatId, message.id)
       val now = System.currentTimeMillis()
@@ -235,6 +241,7 @@ class SourceSyncEngine(
         itemDao.insert(
           toEntity(item).copy(
             localFilePath = existing?.localFilePath,
+            thumbnailCachePath = existing?.thumbnailCachePath ?: item.thumbnailCachePath,
             sha256 = existing?.sha256 ?: item.sha256,
             createdAt = existing?.createdAt ?: now,
           ),

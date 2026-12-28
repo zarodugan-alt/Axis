@@ -17,12 +17,19 @@ import java.io.File
  * system viewers/share sheets for cached media.
  */
 
-/** Remembers a single-file picker that returns a persistable content URI. */
+/** Remembers a multi-file SAF picker and retains read access for long uploads. */
 @Composable
-fun rememberFilePicker(onPicked: (Uri) -> Unit): ManagedActivityResultLauncher<Array<String>, Uri?> =
-  rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-    if (uri != null) onPicked(uri)
+fun rememberMultiFilePicker(onPicked: (List<Uri>) -> Unit): ManagedActivityResultLauncher<Array<String>, List<Uri>> {
+  val context = LocalContext.current
+  return rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    uris.forEach { uri ->
+      runCatching {
+        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+    }
+    if (uris.isNotEmpty()) onPicked(uris)
   }
+}
 
 /** Remembers a "create document" picker for exports (backup JSON, media copies). */
 @Composable

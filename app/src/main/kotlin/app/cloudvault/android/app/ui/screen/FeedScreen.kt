@@ -72,6 +72,7 @@ fun FeedScreen(
   val items by viewModel.visibleItems.collectAsState()
   val allItems by viewModel.items.collectAsState()
   val sources by viewModel.sources.collectAsState()
+  val channelCount = sources.count { it.id != "local-vault" }
   val titles by viewModel.sourceTitles.collectAsState()
   val activeFilter by viewModel.filter.collectAsState()
   var dense by remember { mutableStateOf(false) }
@@ -127,14 +128,14 @@ fun FeedScreen(
         ) {
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = if (allItems.isEmpty()) "Your vault" else "${allItems.size} items",
+              text = if (allItems.isEmpty()) "Your files" else "${allItems.size} files",
               style = MaterialTheme.typography.titleLarge,
               color = VaultColors.TextPrimary,
             )
             Text(
               text = listOfNotNull(
                 formatBytes(totalBytes).takeIf { totalBytes > 0 },
-                "${sources.size} channel${if (sources.size == 1) "" else "s"}",
+                "$channelCount channel${if (channelCount == 1) "" else "s"}",
               ).joinToString(" · "),
               style = MaterialTheme.typography.bodySmall,
               color = VaultColors.TextMuted,
@@ -158,7 +159,7 @@ fun FeedScreen(
           icon = Icons.Filled.VideoLibrary,
           title = if (allItems.isEmpty()) "Nothing here yet" else "No matches",
           subtitle = if (allItems.isEmpty()) {
-            "Upload a file or connect a Telegram channel and it will appear here instantly."
+            "Create a Telegram channel, then add images, videos, archives, and other files here."
           } else {
             "Try a different category or clear the search."
           },

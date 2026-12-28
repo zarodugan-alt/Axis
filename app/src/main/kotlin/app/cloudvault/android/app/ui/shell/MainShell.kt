@@ -64,10 +64,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 
 /** Bottom navigation destinations of the shell. */
 enum class ShellTab(val label: String, val icon: ImageVector, val outlined: ImageVector) {
-  FEED("Feed", Icons.Filled.Home, Icons.Outlined.Cloud),
+  FILES("Files", Icons.Filled.Folder, Icons.Outlined.Cloud),
   CHANNELS("Channels", Icons.Filled.Tv, Icons.Outlined.Cloud),
-  LIBRARY("Library", Icons.Filled.Folder, Icons.Outlined.Cloud),
-  TRANSFERS("Transfers", Icons.Filled.SwapVert, Icons.Outlined.Cloud),
+  TRANSFERS("Uploads", Icons.Filled.SwapVert, Icons.Outlined.Cloud),
   SETTINGS("Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
 }
 
@@ -140,7 +139,7 @@ fun VaultTopBar(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-          "Search your vault",
+          "Search files",
           style = MaterialTheme.typography.bodySmall,
           color = VaultColors.TextMuted,
         )
@@ -182,12 +181,11 @@ fun VaultTopBar(
   }
 }
 
-/** Bottom navigation bar: 5 tabs + central upload FAB. */
+/** Compact four-destination navigation bar; upload stays one tap away in the header. */
 @Composable
 fun VaultBottomBar(
   selected: ShellTab,
   onSelect: (ShellTab) -> Unit,
-  onUpload: () -> Unit,
   modifier: Modifier = Modifier,
   badgeCount: Int = 0,
 ) {
@@ -221,13 +219,6 @@ fun VaultBottomBar(
         )
       }
     }
-    // Floating upload action above the bar, aligned to the right.
-    Box(
-      modifier = Modifier
-        .align(Alignment.TopEnd)
-        .padding(end = 4.dp)
-        .size(0.dp),
-    )
   }
 }
 

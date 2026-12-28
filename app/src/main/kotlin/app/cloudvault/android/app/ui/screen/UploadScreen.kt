@@ -1,6 +1,7 @@
 package app.cloudvault.android.app.ui.screen
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import app.cloudvault.android.app.ui.common.rememberFilePicker
+import app.cloudvault.android.app.ui.common.rememberMultiFilePicker
 import app.cloudvault.android.app.viewmodel.ChannelsViewModel
 import app.cloudvault.android.app.viewmodel.UploadViewModel
 import app.cloudvault.android.core.designsystem.component.VaultBadge
@@ -49,13 +50,14 @@ import app.cloudvault.android.core.designsystem.component.VaultButton
 import app.cloudvault.android.core.designsystem.component.VaultCard
 import app.cloudvault.android.core.designsystem.component.VaultEmptyState
 import app.cloudvault.android.core.designsystem.component.VaultTextField
+import app.cloudvault.android.core.designsystem.component.VaultProgress
 import app.cloudvault.android.core.designsystem.theme.Space
 import app.cloudvault.android.core.designsystem.theme.VaultColors
 import app.cloudvault.android.core.model.StorageSource
 
 /**
  * Upload flow: pick destination channel, pick real files via the system picker,
- * and start genuine transfers (TDLib documents or local-vault copies).
+ * and start genuine Telegram transfers to a selected writable channel.
  */
 @Composable
 fun UploadScreen(
@@ -69,22 +71,28 @@ fun UploadScreen(
   val sources by channelsViewModel.sources.collectAsState()
   val message by viewModel.message.collectAsState()
   val busy by viewModel.busy.collectAsState()
+  val batchProgress by viewModel.batchProgress.collectAsState()
   val selectedId by viewModel.selectedSourceId.collectAsState()
   var caption by remember { mutableStateOf("") }
   var picked by remember { mutableStateOf<List<String>>(emptyList()) }
 
-  androidx.compose.runtime.LaunchedEffect(initialSourceId, sources) {
-    if (initialSourceId != null) viewModel.selectSource(initialSourceId)
+  val writable = sources.filter {
+    it.id != "local-vault" && it.isWritable && it.isConnected
   }
-  androidx.compose.runtime.LaunchedEffect(Unit) {
-    viewModel.ensureLocalVault()
+  androidx.compose.runtime.LaunchedEffect(initialSourceId, writable) {
+    val preferred = initialSourceId?.let { id -> writable.firstOrNull { it.id == id } }
+    val current = selectedId?.let { id -> writable.firstOrNull { it.id == id } }
+    val destination = preferred ?: current ?: writable.firstOrNull()
+    if (destination?.id != selectedId) viewModel.selectSource(destination?.id)
   }
 
-  val picker = rememberFilePicker { uri: Uri ->
-    picked = picked + uri.toString()
-  }
+  BackHandler(enabled = busy) { }
 
-  val writable = sources.filter { it.isWritable && it.isConnected }
+  val picker = rememberMultiFilePicker { uris ->
+    val existing = picked.toSet()
+    val added = uris.map(Uri::toString).filterNot(existing::contains)
+    picked = (picked + added).distinct().take(UploadViewModel.MAX_UPLOAD_BATCH_SIZE)
+  }
 
   Column(
     modifier = modifier
@@ -96,7 +104,7 @@ fun UploadScreen(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      IconButton(onClick = onBack) {
+      IconButton(onClick = onBack, enabled = !busy) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = VaultColors.TextPrimary)
       }
       Column(modifier = Modifier.weight(1f)) {
@@ -136,7 +144,7 @@ fun UploadScreen(
               )
               Spacer(Modifier.height(10.dp))
               Text(
-                "Choose files",
+                "Choose up to 1,000 files",
                 style = MaterialTheme.typography.titleMedium,
                 color = VaultColors.TextPrimary,
               )
@@ -148,15 +156,20 @@ fun UploadScreen(
               )
               Spacer(Modifier.height(14.dp))
               VaultButton(
-                label = "Browse files",
-                onClick = { picker.launch(arrayOf("*/*")) },
+                label = "Add files",
+                onClick = {
+                  if (picked.size < UploadViewModel.MAX_UPLOAD_BATCH_SIZE) {
+                    picker.launch(arrayOf("*/*"))
+                  }
+                },
                 icon = Icons.Filled.CloudUpload,
+                enabled = picked.size < UploadViewModel.MAX_UPLOAD_BATCH_SIZE,
               )
             }
           }
           if (picked.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            picked.forEachIndexed { index, path ->
+            picked.take(6).forEach { path ->
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
@@ -171,7 +184,7 @@ fun UploadScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                  path.substringAfterLast('/'),
+                  Uri.parse(path).lastPathSegment?.substringAfterLast(':') ?: "Selected file",
                   style = MaterialTheme.typography.bodySmall,
                   color = VaultColors.TextSecondary,
                   modifier = Modifier.weight(1f),
@@ -188,10 +201,23 @@ fun UploadScreen(
                 }
               }
             }
+            if (picked.size > 6) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                  "+${picked.size - 6} more selected",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = VaultColors.TextMuted,
+                  modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.TextButton(onClick = { picked = emptyList() }) {
+                  Text("Clear all", color = VaultColors.SignalBlue)
+                }
+              }
+            }
           }
           Spacer(Modifier.height(16.dp))
           Text(
-            "DESTINATION",
+            "CHANNEL FOLDER",
             style = MaterialTheme.typography.labelSmall,
             color = VaultColors.TextMuted,
             fontWeight = FontWeight.SemiBold,
@@ -205,7 +231,7 @@ fun UploadScreen(
           VaultEmptyState(
             icon = Icons.Filled.VideoFile,
             title = "No writable channel",
-            subtitle = "Create a storage channel or add Telegram credentials, then upload here.",
+            subtitle = "Create a Telegram channel first. Each channel acts as a cloud folder for your files.",
           )
         }
       } else {
@@ -232,9 +258,9 @@ fun UploadScreen(
           VaultButton(
             label = if (picked.isEmpty()) "Select files first" else "Upload ${picked.size} file(s)",
             onClick = {
-              viewModel.uploadAll(picked, caption) { ok ->
-                if (ok) {
-                  picked = emptyList()
+              viewModel.uploadAll(picked, caption) { failed ->
+                picked = failed
+                if (failed.isEmpty()) {
                   caption = ""
                   onStarted()
                 }
@@ -245,6 +271,21 @@ fun UploadScreen(
             icon = Icons.Filled.CloudUpload,
             modifier = Modifier.fillMaxWidth(),
           )
+          if (busy) {
+            batchProgress?.let { progress ->
+              Spacer(Modifier.height(10.dp))
+              Text(
+                "Queued ${progress.completed} of ${progress.total}" +
+                  if (progress.failures > 0) " · ${progress.failures} failed" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = VaultColors.TextMuted,
+              )
+              VaultProgress(
+                progress = progress.completed.toFloat() / progress.total.coerceAtLeast(1),
+                height = 4.dp,
+              )
+            }
+          }
           if (message != null) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -293,7 +334,7 @@ private fun DestinationRow(
       Column(modifier = Modifier.weight(1f)) {
         Text(source.title, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary)
         Text(
-          if (source.id == "local-vault") "On-device · works offline" else "Telegram channel",
+          if (source.isWritable) "Telegram channel · uploads go here" else "Connected channel · read-only",
           style = MaterialTheme.typography.bodySmall,
           color = VaultColors.TextMuted,
         )

@@ -47,7 +47,7 @@ import app.cloudvault.android.core.designsystem.theme.VaultColors
 import app.cloudvault.android.core.model.StorageSource
 import app.cloudvault.android.core.model.SyncMode
 
-/** Channels tab: Telegram storage channels + the offline local vault. */
+/** Channel hub: every Telegram channel can serve as a folder for its files. */
 @Composable
 fun ChannelsScreen(
   onOpenChannel: (String) -> Unit,
@@ -60,8 +60,9 @@ fun ChannelsScreen(
   val counts by viewModel.counts.collectAsState()
   val busy by viewModel.busy.collectAsState()
 
-  val owned = sources.filter { it.isOwned() && it.id != "local-vault" }
-  val external = sources.filter { !it.isOwned() }
+  val channels = sources.filterNot { it.id == "local-vault" }
+  val owned = channels.filter { it.isOwned() }
+  val external = channels.filter { it.isExternal() }
 
   LazyColumn(
     modifier = modifier
@@ -90,7 +91,7 @@ fun ChannelsScreen(
       }
     }
 
-    if (sources.isEmpty()) {
+    if (channels.isEmpty()) {
       item(key = "empty") {
         VaultEmptyState(
           icon = Icons.Filled.CloudQueue,
@@ -125,7 +126,7 @@ fun ChannelsScreen(
         Spacer(Modifier.height(6.dp))
         VaultSectionHeader(
           title = "Connected channels",
-          subtitle = "Indexed read-only sources",
+          subtitle = "Browse connected channels and their files",
           modifier = Modifier.padding(top = 4.dp),
         )
       }
@@ -190,7 +191,7 @@ fun ChannelTile(
             when (source.syncMode) {
               SyncMode.FULL_HISTORY -> "Full history"
               SyncMode.INCREMENTAL_ONLY -> "Incremental"
-              SyncMode.PAUSED -> if (source.id == "local-vault") "Offline only" else "Paused"
+              SyncMode.PAUSED -> "Paused"
             },
             source.lastSuccessfulSync?.let { formatRelative(it) },
           ).joinToString(" · "),

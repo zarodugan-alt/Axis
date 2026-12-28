@@ -110,7 +110,7 @@ fun AuthorizationScreen(
       is AuthorizationState.MissingApiCredentials -> {
         AuthHeading(
           title = "Credentials needed",
-          body = "Add your Telegram API ID and hash to continue. You can also keep using the local vault.",
+          body = "Add your Telegram API ID and hash to browse channels, organize files, and upload to your account.",
         )
         Spacer(Modifier.height(18.dp))
         VaultButton(label = "Add credentials", onClick = onBack, modifier = Modifier.fillMaxWidth())
@@ -344,7 +344,7 @@ fun AuthorizationScreen(
         )
       }
 
-      is AuthorizationState.Ready -> AuthLoading("Signed in — opening your vault…")
+      is AuthorizationState.Ready -> AuthLoading("Signed in — opening your files…")
 
       AuthorizationState.LoggingOut, AuthorizationState.Closing, AuthorizationState.Closed -> {
         AuthHeading(title = "Session closed", body = "Sign in again to sync your channels.")
@@ -387,7 +387,7 @@ fun AuthorizationScreen(
     }
     Spacer(Modifier.height(10.dp))
     TextButton(onClick = onBack) {
-      Text("Back to local vault", color = VaultColors.SignalBlue, style = MaterialTheme.typography.labelLarge)
+      Text("Back to files", color = VaultColors.SignalBlue, style = MaterialTheme.typography.labelLarge)
     }
     Spacer(Modifier.height(40.dp))
   }

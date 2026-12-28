@@ -55,6 +55,10 @@ class TransferCoordinator(
 
   private val fileTransfers = HashMap<Long, String>() // tdlib fileId -> transferId
   private val pendingByMessageId = HashMap<Long, String>() // outgoing messageId -> transferId
+  private val unmatchedSuccesses = HashMap<Long, TdApi.Message>() // update arrived before SendMessage response
+  private val unmatchedFailures = HashMap<Long, String>()
+  private val activeUploads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+  private val completingUploads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
   init {
     scope.launch(AppDispatchers.io) {
@@ -120,6 +124,15 @@ class TransferCoordinator(
   }
 
   private suspend fun startUpload(transferId: String, caption: String?) {
+    if (!activeUploads.add(transferId)) return
+    try {
+      startUploadOnce(transferId, caption)
+    } finally {
+      activeUploads.remove(transferId)
+    }
+  }
+
+  private suspend fun startUploadOnce(transferId: String, caption: String?) {
     val transfer = transferDao.findById(transferId) ?: return
     val source = transfer.sourceId?.let { sourceDao.findById(it) }
     val stagedPath = transfer.stagingPath
@@ -165,9 +178,10 @@ class TransferCoordinator(
       message.content?.let { content ->
         val fileId = documentFileId(content)
         if (fileId != null) {
-          synchronized(fileTransfers) {
+          val (earlySuccess, earlyFailure) = synchronized(fileTransfers) {
             fileTransfers[fileId.toLong()] = transferId
             pendingByMessageId[message.id] = transferId
+            unmatchedSuccesses.remove(message.id) to unmatchedFailures.remove(message.id)
           }
           transferDao.insert(
             (transferDao.findById(transferId) ?: transfer).copy(
@@ -176,6 +190,18 @@ class TransferCoordinator(
               updatedAt = System.currentTimeMillis(),
             ),
           )
+          if (earlyFailure != null) {
+            transferDao.failTransfer(
+              transferId,
+              TransferState.FAILED.name,
+              earlyFailure,
+              System.currentTimeMillis(),
+            )
+          } else if (earlySuccess != null) {
+            onUploadMessageSucceeded(earlySuccess, transferId)
+          } else if (message.sendingState == null) {
+            onUploadMessageSucceeded(message, transferId)
+          }
         } else {
           onUploadMessageSucceeded(message, transferId)
         }
@@ -191,18 +217,42 @@ class TransferCoordinator(
   }
 
   private suspend fun onUploadMessageSucceeded(message: TdApi.Message, transferId: String) {
-    val transfer = transferDao.findById(transferId) ?: return
-    val source = transfer.sourceId?.let { sourceDao.findById(it) } ?: return
-    val itemId = indexUploadedItem(transfer, source.localSourceId, message.chatId, message.id, transfer.stagingPath)
-    transferDao.insert(
-      transfer.copy(
-        state = TransferState.COMPLETED.name,
-        itemId = itemId,
-        finalMessageId = message.id,
-        transferredBytes = transfer.sizeBytes,
-        updatedAt = System.currentTimeMillis(),
-      ),
-    )
+    if (!completingUploads.add(transferId)) return
+    try {
+      val transfer = transferDao.findById(transferId) ?: return
+      if (transfer.state == TransferState.COMPLETED.name) return
+      val source = transfer.sourceId?.let { sourceDao.findById(it) } ?: return
+      val stagedPath = transfer.stagingPath
+      val keepLocalCopy = transfer.destinationChatId == LocalVault.CHAT_ID
+      val itemId = indexUploadedItem(
+        transfer = transfer,
+        sourceId = source.localSourceId,
+        chatId = message.chatId,
+        messageId = message.id,
+        storedPath = stagedPath,
+        keepLocalCopy = keepLocalCopy,
+      )
+      transfer.outgoingMessageId?.toLong()
+        ?.takeIf { it != message.id }
+        ?.let { itemDao.deleteByTelegramIdentity(message.chatId, it) }
+      transferDao.insert(
+        transfer.copy(
+          state = TransferState.COMPLETED.name,
+          itemId = itemId,
+          finalMessageId = message.id,
+          stagingPath = if (keepLocalCopy) stagedPath else null,
+          transferredBytes = transfer.sizeBytes,
+          updatedAt = System.currentTimeMillis(),
+        ),
+      )
+      if (!keepLocalCopy) staging.deleteStaged(stagedPath)
+      synchronized(fileTransfers) {
+        fileTransfers.entries.removeAll { it.value == transferId }
+        pendingByMessageId.entries.removeAll { it.value == transferId }
+      }
+    } finally {
+      completingUploads.remove(transferId)
+    }
   }
 
   private suspend fun indexUploadedItem(
@@ -211,12 +261,18 @@ class TransferCoordinator(
     chatId: Long,
     messageId: Long,
     storedPath: String?,
+    keepLocalCopy: Boolean = true,
   ): String {
     val existing = if (messageId > 0L) itemDao.findByTelegramIdentity(chatId, messageId) else null
     val itemId = existing?.localItemId ?: UUID.randomUUID().toString()
     val name = transfer.originalFileName.ifBlank { "upload" }
     val ext = name.substringAfterLast('.', "").lowercase()
     val mediaType = classify(ext, transfer.mimeType)
+    val archiveThumbnail = if (mediaType == MediaType.ARCHIVE && !storedPath.isNullOrBlank()) {
+      runCatching { staging.createZipThumbnail(storedPath, itemId) }.getOrNull()
+    } else {
+      null
+    }
     val now = System.currentTimeMillis()
     itemDao.insert(
       CloudItemEntity(
@@ -242,8 +298,8 @@ class TransferCoordinator(
         remoteFileId = null,
         remoteUniqueId = null,
         thumbnailFileId = null,
-        localFilePath = storedPath,
-        thumbnailCachePath = null,
+        localFilePath = if (keepLocalCopy) storedPath else null,
+        thumbnailCachePath = archiveThumbnail ?: existing?.thumbnailCachePath,
         appUploadId = transfer.appUploadId,
         sha256 = transfer.sha256,
         availability = ItemAvailability.AVAILABLE.name,
@@ -397,21 +453,29 @@ class TransferCoordinator(
         transferDao.updateProgress(transferId, state, downloaded, System.currentTimeMillis())
       }
       is TdApi.UpdateMessageSendSucceeded -> {
-        val resolvedId = synchronized(fileTransfers) {
-          fileTransfers.entries.firstOrNull { entry ->
-            pendingByMessageId[update.oldMessageId] == entry.value
-          }?.value
+        val transferId = synchronized(fileTransfers) {
+          pendingByMessageId[update.oldMessageId] ?: run {
+            if (unmatchedSuccesses.size >= MAX_UNMATCHED_SEND_UPDATES) {
+              unmatchedSuccesses.remove(unmatchedSuccesses.keys.first())
+            }
+            unmatchedSuccesses[update.oldMessageId] = update.message
+            null
+          }
         } ?: return
-        val transfer = transferDao.findById(resolvedId) ?: return
+        val transfer = transferDao.findById(transferId) ?: return
         if (transfer.direction != TransferDirection.UPLOAD.name) return
         if (transfer.destinationChatId != update.message.chatId) return
-        onUploadMessageSucceeded(update.message, resolvedId)
+        onUploadMessageSucceeded(update.message, transferId)
       }
       is TdApi.UpdateMessageSendFailed -> {
         val transferId = synchronized(fileTransfers) {
-          fileTransfers.entries.firstOrNull { entry ->
-            pendingByMessageId[update.oldMessageId] == entry.value
-          }?.value
+          pendingByMessageId[update.oldMessageId] ?: run {
+            if (unmatchedFailures.size >= MAX_UNMATCHED_SEND_UPDATES) {
+              unmatchedFailures.remove(unmatchedFailures.keys.first())
+            }
+            unmatchedFailures[update.oldMessageId] = update.error?.message?.take(140) ?: "Upload failed"
+            null
+          }
         } ?: return
         transferDao.failTransfer(
           transferId,
@@ -541,10 +605,16 @@ class TransferCoordinator(
             }
           }
           TransferState.UPLOADING.name -> {
-            // A send may already have been accepted; only resend when staging
-            // still exists and no final message was recorded.
-            if (transfer.finalMessageId == null && transfer.stagingPath != null) {
-              startUpload(transfer.localTransferId, null)
+            // Telegram may have accepted the message before process death. Never
+            // blindly resend an ambiguous upload; surface it for a user-confirmed retry.
+            val stale = System.currentTimeMillis() - transfer.updatedAt > UPLOAD_UNCERTAIN_TIMEOUT_MS
+            if (stale && transfer.finalMessageId == null) {
+              transferDao.failTransfer(
+                transfer.localTransferId,
+                TransferState.FAILED.name,
+                "Upload status is unknown. Check the channel before retrying to avoid duplicates.",
+                System.currentTimeMillis(),
+              )
             }
           }
           TransferState.DOWNLOADING.name -> {
@@ -600,6 +670,9 @@ class TransferCoordinator(
   }
 
   companion object {
+    private const val MAX_UNMATCHED_SEND_UPDATES = 128
+    private const val UPLOAD_UNCERTAIN_TIMEOUT_MS = 30L * 60L * 1_000L
+
     fun toDomain(entity: TransferEntity): Transfer = Transfer(
       id = entity.localTransferId,
       workspaceId = entity.workspaceId,

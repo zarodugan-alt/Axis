@@ -1,6 +1,8 @@
 package app.cloudvault.android.app.ui.screen
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +23,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +44,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -74,6 +84,7 @@ import app.cloudvault.android.core.designsystem.theme.Space
 import app.cloudvault.android.core.designsystem.theme.VaultColors
 import app.cloudvault.android.core.model.MediaType
 import java.io.File
+import kotlinx.coroutines.delay
 
 /**
  * Item detail: in-app playback for cached video/audio, image preview, full
@@ -101,6 +112,17 @@ fun ItemDetailScreen(
   var playing by remember(itemId) { mutableStateOf(false) }
   val streaming by viewModel.streaming.collectAsState()
   val streamingPath by viewModel.streamingPath.collectAsState()
+  val archiveImages by viewModel.archiveImages.collectAsState()
+  val slideshowIntervalSeconds by viewModel.zipSlideshowIntervalSeconds.collectAsState()
+  var showZipSlideshow by remember(itemId) { mutableStateOf(false) }
+  var openSlideshowWhenReady by remember(itemId) { mutableStateOf(false) }
+
+  LaunchedEffect(archiveImages, openSlideshowWhenReady) {
+    if (openSlideshowWhenReady && archiveImages.isNotEmpty()) {
+      showZipSlideshow = true
+      openSlideshowWhenReady = false
+    }
+  }
 
   // Kick off playback as soon as the cache fill completes.
   androidx.compose.runtime.LaunchedEffect(streamingPath) {
@@ -114,7 +136,10 @@ fun ItemDetailScreen(
     mimeType = item?.mimeType ?: "application/octet-stream",
   ) { uri -> viewModel.exportTo(uri.toString()) }
 
-  androidx.compose.runtime.LaunchedEffect(itemId) { viewModel.load(itemId) }
+  LaunchedEffect(itemId) {
+    viewModel.load(itemId)
+    viewModel.clearArchiveSlideshow()
+  }
 
   val current = item
   if (current == null) {
@@ -126,6 +151,14 @@ fun ItemDetailScreen(
 
   // `localFilePath` covers both the media cache and files the user imported locally.
   val cachedPath = current.localFilePath?.takeIf { File(it).exists() }
+  val archiveThumb = current.thumbnailCachePath?.takeIf { File(it).exists() }
+  val isZipArchive = current.mediaType == MediaType.ARCHIVE && current.extension.equals("zip", ignoreCase = true)
+  LaunchedEffect(itemId, current.id, isZipArchive) {
+    if (current.id == itemId && isZipArchive) {
+      openSlideshowWhenReady = true
+      viewModel.prepareArchiveSlideshow(itemId)
+    }
+  }
   val isPlayable = current.mediaType == MediaType.VIDEO ||
     current.mediaType == MediaType.AUDIO ||
     current.mediaType == MediaType.ANIMATION
@@ -146,6 +179,42 @@ fun ItemDetailScreen(
       when {
         isPlayable && cachedPath != null && playing -> {
           VideoStage(path = cachedPath, isAudio = current.mediaType == MediaType.AUDIO)
+        }
+        isZipArchive && archiveThumb != null -> {
+          Box(
+            modifier = Modifier
+              .fillMaxSize()
+              .clickable {
+                if (archiveImages.isNotEmpty()) {
+                  showZipSlideshow = true
+                } else {
+                  openSlideshowWhenReady = true
+                  viewModel.prepareArchiveSlideshow(itemId)
+                }
+              },
+          ) {
+            AsyncImage(
+              model = File(archiveThumb),
+              contentDescription = "First image in ${current.originalFileName}",
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+              modifier = Modifier
+                .align(Alignment.Center)
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.58f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(Icons.Filled.PlayArrow, contentDescription = "Start ZIP slideshow", tint = Color.White)
+            }
+            VaultBadge(
+              text = "ZIP · tap to view ${archiveImages.size.takeIf { it > 0 } ?: "images"}",
+              color = VaultColors.SignalBlue,
+              modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+            )
+          }
         }
         current.mediaType == MediaType.PHOTO || current.mediaType == MediaType.VIDEO ||
           current.mediaType == MediaType.ANIMATION -> {
@@ -213,7 +282,7 @@ fun ItemDetailScreen(
         }
         Spacer(Modifier.weight(1f))
         if (cachedPath != null) {
-          VaultBadge(text = "Offline copy", color = VaultColors.Mint)
+          VaultBadge(text = "Cached", color = VaultColors.Mint)
         }
       }
     }
@@ -255,7 +324,22 @@ fun ItemDetailScreen(
 
       // ---- Primary actions ----
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (isPlayable) {
+        if (isZipArchive) {
+          VaultButton(
+            label = "Play ZIP slideshow",
+            onClick = {
+              if (archiveImages.isNotEmpty()) {
+                showZipSlideshow = true
+              } else {
+                openSlideshowWhenReady = true
+                viewModel.prepareArchiveSlideshow(itemId)
+              }
+            },
+            icon = Icons.Filled.PlayCircle,
+            loading = busy,
+            modifier = Modifier.weight(1f),
+          )
+        } else if (isPlayable) {
           VaultButton(
             label = if (cachedPath != null) "Play" else "Stream",
             onClick = {
@@ -451,6 +535,87 @@ fun ItemDetailScreen(
       },
       dismissButton = { TextButton(onClick = { showTagDialog = false }) { Text("Close") } },
     )
+  }
+
+  if (showZipSlideshow && archiveImages.isNotEmpty()) {
+    ZipImageSlideshow(
+      images = archiveImages,
+      intervalSeconds = slideshowIntervalSeconds,
+      onDismiss = {
+        showZipSlideshow = false
+        viewModel.clearArchiveSlideshow()
+      },
+    )
+  }
+}
+
+@Composable
+private fun ZipImageSlideshow(
+  images: List<String>,
+  intervalSeconds: Long,
+  onDismiss: () -> Unit,
+) {
+  var index by remember(images) { mutableIntStateOf(0) }
+  var playing by remember(images) { mutableStateOf(true) }
+  val safeIndex = index.coerceIn(0, images.lastIndex)
+
+  LaunchedEffect(images, safeIndex, playing, intervalSeconds) {
+    if (playing && images.size > 1) {
+      delay(intervalSeconds.coerceIn(2L, 10L) * 1_000L)
+      index = (safeIndex + 1) % images.size
+    }
+  }
+
+  Dialog(onDismissRequest = onDismiss) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(26.dp))
+        .background(VaultColors.Canvas)
+        .padding(16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text("ZIP slideshow", style = MaterialTheme.typography.titleMedium, color = VaultColors.TextPrimary)
+          Text(
+            "Image ${safeIndex + 1} of ${images.size} · every ${intervalSeconds}s",
+            style = MaterialTheme.typography.bodySmall,
+            color = VaultColors.TextMuted,
+          )
+        }
+        TextButton(onClick = onDismiss) { Text("Done") }
+      }
+      Spacer(Modifier.height(10.dp))
+      Crossfade(targetState = images[safeIndex], label = "zipSlideshowImage") { imagePath ->
+        AsyncImage(
+          model = File(imagePath),
+          contentDescription = "ZIP image ${safeIndex + 1}",
+          contentScale = ContentScale.Fit,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(400.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black),
+        )
+      }
+      Spacer(Modifier.height(8.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { index = (safeIndex - 1 + images.size) % images.size }) {
+          Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous image", tint = VaultColors.TextPrimary)
+        }
+        IconButton(onClick = { playing = !playing }) {
+          Icon(
+            if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (playing) "Pause slideshow" else "Play slideshow",
+            tint = VaultColors.SignalBlue,
+          )
+        }
+        IconButton(onClick = { index = (safeIndex + 1) % images.size }) {
+          Icon(Icons.Filled.ChevronRight, contentDescription = "Next image", tint = VaultColors.TextPrimary)
+        }
+      }
+    }
   }
 }
 

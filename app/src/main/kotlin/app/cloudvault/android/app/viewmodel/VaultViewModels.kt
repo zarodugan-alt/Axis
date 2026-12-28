@@ -38,23 +38,22 @@ import javax.inject.Inject
 
 /** Top-level filter rail categories. */
 enum class FeedFilter(val label: String) {
-  ALL("All"),
+  ALL("All files"),
+  PHOTOS("Images"),
   VIDEOS("Videos"),
-  PHOTOS("Photos"),
-  DOCUMENTS("Documents"),
+  ARCHIVES("ZIPs & archives"),
+  OTHER("Other files"),
   AUDIO("Audio"),
-  ARCHIVES("Archives"),
-  DOWNLOADED("Downloaded"),
 }
 
 fun FeedFilter.matches(item: CloudItem): Boolean = when (this) {
   FeedFilter.ALL -> true
-  FeedFilter.VIDEOS -> item.mediaType == MediaType.VIDEO || item.mediaType == MediaType.ANIMATION
+  FeedFilter.VIDEOS -> item.mediaType == MediaType.VIDEO ||
+    item.mediaType == MediaType.ANIMATION || item.mediaType == MediaType.VIDEO_NOTE
   FeedFilter.PHOTOS -> item.mediaType == MediaType.PHOTO
-  FeedFilter.DOCUMENTS -> item.mediaType == MediaType.DOCUMENT
   FeedFilter.AUDIO -> item.mediaType == MediaType.AUDIO || item.mediaType == MediaType.VOICE
   FeedFilter.ARCHIVES -> item.mediaType == MediaType.ARCHIVE
-  FeedFilter.DOWNLOADED -> item.localFilePath != null
+  FeedFilter.OTHER -> item.mediaType == MediaType.DOCUMENT || item.mediaType == MediaType.OTHER
 }
 
 /** Feed tab: discovery grid over all indexed items. */
@@ -241,8 +240,9 @@ class ItemDetailViewModel @Inject constructor(
   private val cloudItemUseCase: CloudItemUseCase,
   private val transferUseCase: TransferUseCase,
   private val folderUseCase: FolderUseCase,
-  @Suppress("unused") private val db: AppDatabase,
+  private val db: AppDatabase,
   private val fileStagingStore: FileStagingStore,
+  private val credentialsStore: TelegramCredentialsStore,
 ) : ViewModel() {
 
   private val _item = MutableStateFlow<CloudItem?>(null)
@@ -273,7 +273,18 @@ class ItemDetailViewModel @Inject constructor(
   private val _streaming = MutableStateFlow(false)
   val streaming: StateFlow<Boolean> = _streaming.asStateFlow()
 
+  private val _archiveImages = MutableStateFlow<List<String>>(emptyList())
+  val archiveImages: StateFlow<List<String>> = _archiveImages.asStateFlow()
+
+  val zipSlideshowIntervalSeconds: StateFlow<Long> = credentialsStore.zipSlideshowIntervalSeconds
+    .stateIn(
+      viewModelScope,
+      SharingStarted.WhileSubscribed(5_000),
+      TelegramCredentialsStore.DEFAULT_ZIP_SLIDESHOW_INTERVAL_SECONDS,
+    )
+
   private var loadedId: String? = null
+  @Volatile private var archivePreparationInProgress = false
 
   /**
    * Plays [itemId] without a permanent download. Fills the evictable media cache,
@@ -288,6 +299,39 @@ class ItemDetailViewModel @Inject constructor(
       _streaming.value = false
       if (path != null) _streamingPath.value = path else _message.value = "Could not load this file"
     }
+  }
+
+  fun prepareArchiveSlideshow(itemId: String) {
+    if (archivePreparationInProgress) return
+    archivePreparationInProgress = true
+    viewModelScope.launch {
+      _busy.value = true
+      _message.value = "Opening archive images…"
+      try {
+        val result = runCatching {
+          val archivePath = transferUseCase.ensurePlayable(itemId)
+            ?: throw IllegalStateException("Could not download this archive")
+          val images = fileStagingStore.extractZipImages(archivePath, itemId)
+          if (images.isEmpty()) throw IllegalStateException("No supported images were found in this ZIP")
+          val thumb = images.first()
+          db.cloudItemDao().updateThumbnailCachePath(itemId, thumb, System.currentTimeMillis())
+          images
+        }
+        result.onSuccess { images ->
+          _archiveImages.value = images
+          _message.value = null
+        }.onFailure { error ->
+          _message.value = error.message ?: "Could not open this ZIP slideshow"
+        }
+      } finally {
+        _busy.value = false
+        archivePreparationInProgress = false
+      }
+    }
+  }
+
+  fun clearArchiveSlideshow() {
+    _archiveImages.value = emptyList()
   }
 
   fun consumedStreamingPath() {
@@ -394,6 +438,7 @@ class SettingsViewModel @Inject constructor(
   private val db: AppDatabase,
   private val credentialsStore: TelegramCredentialsStore,
   private val cacheManager: VaultCacheManager,
+  sourceUseCase: SourceUseCase,
 ) : ViewModel() {
 
   private val _busy = MutableStateFlow(false)
@@ -414,6 +459,17 @@ class SettingsViewModel @Inject constructor(
       SharingStarted.WhileSubscribed(5_000),
       TelegramCredentialsStore.SecurityPreferences(),
     )
+
+  val zipSlideshowIntervalSeconds: StateFlow<Long> = credentialsStore.zipSlideshowIntervalSeconds
+    .stateIn(
+      viewModelScope,
+      SharingStarted.WhileSubscribed(5_000),
+      TelegramCredentialsStore.DEFAULT_ZIP_SLIDESHOW_INTERVAL_SECONDS,
+    )
+
+  val channelCount: StateFlow<Int> = sourceUseCase.sources()
+    .map { sources -> sources.count { it.id != "local-vault" } }
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
   val storageUsage: StateFlow<Long> = db.cloudItemDao()
     .observeByWorkspace(LocalVault.WORKSPACE_ID)
@@ -472,6 +528,10 @@ class SettingsViewModel @Inject constructor(
 
   fun setBiometricEnabled(enabled: Boolean) {
     viewModelScope.launch { credentialsStore.setBiometricEnabled(enabled) }
+  }
+
+  fun setZipSlideshowIntervalSeconds(seconds: Long) {
+    viewModelScope.launch { credentialsStore.setZipSlideshowIntervalSeconds(seconds) }
   }
 
   fun setAutoLock(seconds: Long) {

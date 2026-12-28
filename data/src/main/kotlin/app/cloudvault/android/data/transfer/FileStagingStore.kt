@@ -4,12 +4,17 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.Collections
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.ZipFile
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,23 +73,32 @@ class FileStagingStore @Inject constructor(
     withContext(io) {
       val info = queryPickedFile(uri)
       val safeName = sanitizeFileName(preferredName?.takeIf { it.isNotBlank() } ?: info.displayName)
-      val target = File(stagingDir(), "${System.currentTimeMillis()}_$safeName")
+      // Millisecond timestamps collide for same-named files selected together.
+      val target = File(stagingDir(), "${UUID.randomUUID()}_$safeName")
       val mime = resolver.getType(uri) ?: guessMimeType(safeName)
       val digest = MessageDigest.getInstance("SHA-256")
       var total = 0L
       val input = runCatching { resolver.openInputStream(uri) }.getOrNull() ?: return@withContext null
-      input.use { source ->
-        FileOutputStream(target).use { sink ->
-          val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-          while (true) {
-            val read = source.read(buffer)
-            if (read <= 0) break
-            digest.update(buffer, 0, read)
-            sink.write(buffer, 0, read)
-            total += read
+      try {
+        input.use { source ->
+          FileOutputStream(target).use { sink ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+              val read = source.read(buffer)
+              if (read <= 0) break
+              digest.update(buffer, 0, read)
+              sink.write(buffer, 0, read)
+              total += read
+            }
+            sink.flush()
           }
-          sink.flush()
         }
+      } catch (cancelled: CancellationException) {
+        target.delete()
+        throw cancelled
+      } catch (_: Exception) {
+        target.delete()
+        return@withContext null
       }
       if (total == 0L) {
         target.delete()
@@ -97,6 +111,90 @@ class FileStagingStore @Inject constructor(
         sizeBytes = total,
         sha256 = digest.digest().joinToString("") { "%02x".format(it) },
       )
+    }
+
+  /**
+   * Extracts a bounded, naturally sorted set of images from a ZIP archive into the
+   * evictable media cache. Entry names are never used as filesystem paths.
+   */
+  suspend fun extractZipImages(
+    archivePath: String,
+    archiveKey: String,
+    maxImages: Int = MAX_ZIP_IMAGES,
+  ): List<String> = withContext(io) {
+    val archive = File(archivePath)
+    if (!archive.isFile) return@withContext emptyList()
+    val safeKey = archiveKey.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(80)
+      .ifBlank { "archive" }
+    val outputDir = File(context.cacheDir, "vault_media/zip_gallery/$safeKey")
+    val cached = outputDir.listFiles()?.filter { it.isFile && isImageName(it.name) }
+      ?.sortedBy { it.name }
+      .orEmpty()
+    if (cached.isNotEmpty()) return@withContext cached.map(File::getAbsolutePath)
+
+    runCatching {
+      outputDir.deleteRecursively()
+      outputDir.mkdirs()
+      var totalBytes = 0L
+      val extracted = mutableListOf<File>()
+      ZipFile(archive).use { zip ->
+        val images = Collections.list(zip.entries())
+          .filter { !it.isDirectory && isImageName(it.name) }
+          .sortedBy { naturalZipName(it.name) }
+          .take(maxImages.coerceIn(1, MAX_ZIP_IMAGES))
+        for ((index, entry) in images.withIndex()) {
+          if (totalBytes >= MAX_ZIP_TOTAL_BYTES) break
+          val extension = entry.name.substringAfterLast('.', "jpg").lowercase(Locale.ROOT)
+            .filter { it.isLetterOrDigit() }
+            .take(8)
+            .ifBlank { "jpg" }
+          val target = File(outputDir, "image_${index.toString().padStart(4, '0')}.$extension")
+          val copied = runCatching {
+            var bytes = 0L
+            zip.getInputStream(entry).use { input ->
+              FileOutputStream(target).use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                  val read = input.read(buffer)
+                  if (read < 0) break
+                  if (read == 0) continue
+                  bytes += read
+                  require(bytes <= MAX_ZIP_IMAGE_BYTES && totalBytes + bytes <= MAX_ZIP_TOTAL_BYTES) {
+                    "ZIP image exceeds preview size limits"
+                  }
+                  output.write(buffer, 0, read)
+                }
+                output.flush()
+              }
+            }
+            bytes
+          }.getOrNull()
+          if (copied == null || copied == 0L) {
+            target.delete()
+          } else {
+            totalBytes += copied
+            extracted += target
+          }
+        }
+      }
+      extracted.map(File::getAbsolutePath)
+    }.onFailure { outputDir.deleteRecursively() }.getOrDefault(emptyList())
+  }
+
+  suspend fun createZipThumbnail(archivePath: String, archiveKey: String): String? =
+    extractZipImages(archivePath, "$archiveKey-thumb", maxImages = 1).firstOrNull()
+
+  private fun isImageName(name: String): Boolean =
+    name.substringAfterLast('.', "").lowercase(Locale.ROOT) in ZIP_IMAGE_EXTENSIONS
+
+  private fun naturalZipName(name: String): String =
+    Regex("\\d+|\\D+").findAll(name.lowercase(Locale.ROOT)).joinToString("") { part ->
+      val value = part.value
+      if (value.firstOrNull()?.isDigit() == true) {
+        value.toLongOrNull()?.toString()?.padStart(20, '0') ?: value
+      } else {
+        value
+      }
     }
 
   /** Writes app-private [sourcePath] out to a user-picked SAF destination URI. */
@@ -148,6 +246,13 @@ class FileStagingStore @Inject constructor(
         if (file.lastModified() < cutoff) file.delete()
       }
     }
+  }
+
+  private companion object {
+    val ZIP_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "avif")
+    const val MAX_ZIP_IMAGES = 250
+    const val MAX_ZIP_IMAGE_BYTES = 24L * 1024 * 1024
+    const val MAX_ZIP_TOTAL_BYTES = 256L * 1024 * 1024
   }
 
   private fun sanitizeFileName(name: String): String {

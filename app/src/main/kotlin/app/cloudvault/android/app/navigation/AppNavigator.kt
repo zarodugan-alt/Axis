@@ -37,7 +37,6 @@ import app.cloudvault.android.app.ui.screen.MODE_CREATE
 import app.cloudvault.android.app.ui.screen.FeedScreen
 import app.cloudvault.android.app.ui.screen.FolderDetailScreen
 import app.cloudvault.android.app.ui.screen.ItemDetailScreen
-import app.cloudvault.android.app.ui.screen.LibraryScreen
 import app.cloudvault.android.app.ui.screen.SearchScreen
 import app.cloudvault.android.app.ui.screen.TagScreen
 import app.cloudvault.android.app.ui.screen.SecurityScreen
@@ -111,12 +110,10 @@ fun AppNavigator() {
       MainShell(
         onOpenItem = { id -> navController.navigate("item/${Uri.encode(id)}") },
         onOpenChannel = { id -> navController.navigate("channel/${Uri.encode(id)}") },
-        onOpenFolder = { id -> navController.navigate("folder/${Uri.encode(id)}") },
-        onOpenTag = { id -> navController.navigate("tag/${Uri.encode(id)}") },
         onOpenSearch = { navController.navigate(NavDestination.Search.route) },
-        onOpenSettings = { navController.navigate(NavDestination.Settings.route) },
+        onManageCredentials = { navController.navigate(NavDestination.Credentials.route) },
+        onManageSecurity = { navController.navigate(NavDestination.Security.route) },
         onUpload = { navController.navigate("upload") },
-        onCreateChannel = { navController.navigate(NavDestination.CredentialSetup.route) },
         onLoggedOut = {
           navController.navigate(NavDestination.Bootstrap.route) { popUpTo(0) { inclusive = true } }
         },
@@ -202,6 +199,7 @@ fun AppNavigator() {
         onEditCredentials = { navController.navigate(NavDestination.Credentials.route) },
         onOpenSecurity = { navController.navigate(NavDestination.Security.route) },
         onOpenTransfers = { navController.navigate(NavDestination.Transfers.route) },
+        onManageChannels = { navController.popBackStack() },
         onLoggedOut = {
           navController.navigate(NavDestination.Bootstrap.route) { popUpTo(0) { inclusive = true } }
         },
@@ -245,15 +243,13 @@ private fun ShellScaffold(
 private fun MainShell(
   onOpenItem: (String) -> Unit,
   onOpenChannel: (String) -> Unit,
-  onOpenFolder: (String) -> Unit,
-  onOpenTag: (String) -> Unit,
   onOpenSearch: () -> Unit,
-  onOpenSettings: () -> Unit,
+  onManageCredentials: () -> Unit,
+  onManageSecurity: () -> Unit,
   onUpload: () -> Unit,
-  onCreateChannel: () -> Unit,
   onLoggedOut: () -> Unit,
 ) {
-  var tab by remember { mutableStateOf(ShellTab.FEED) }
+  var tab by remember { mutableStateOf(ShellTab.FILES) }
   var channelSheetMode by remember { mutableStateOf<Int?>(null) }
   val authViewModel: app.cloudvault.android.app.viewmodel.AuthViewModel = hiltViewModel()
   val settingsViewModel: SettingsViewModel = hiltViewModel()
@@ -261,15 +257,16 @@ private fun MainShell(
   val auth by settingsViewModel.authState.collectAsState()
   val authState by authViewModel.authorizationState.collectAsState()
   val sources by channelsViewModel.sources.collectAsState()
+  val channelCount = sources.count { it.id != "local-vault" }
 
   val ready = (authState as? AuthorizationState.Ready) ?: (auth as? AuthorizationState.Ready)
   val accountName = ready?.telegramUser?.let { user ->
     listOfNotNull(user.firstName, user.lastName).joinToString(" ").ifBlank { "Telegram" }
-  } ?: "Local vault"
+  } ?: "Telegram account"
   val syncLabel = when {
-    ready != null && sources.isNotEmpty() -> "Synced · ${sources.size} channel${if (sources.size == 1) "" else "s"}"
-    ready != null -> "Signing in…"
-    else -> "Local vault · offline ready"
+    ready != null && channelCount > 0 -> "$channelCount Telegram channel${if (channelCount == 1) "" else "s"} connected"
+    ready != null -> "Telegram connected"
+    else -> "Telegram not connected"
   }
 
   Box(modifier = Modifier.fillMaxSize().background(VaultColors.Canvas)) {
@@ -284,7 +281,7 @@ private fun MainShell(
       )
       Box(modifier = Modifier.weight(1f)) {
         when (tab) {
-          ShellTab.FEED -> FeedScreen(
+          ShellTab.FILES -> FeedScreen(
             onOpenItem = onOpenItem,
             onUpload = onUpload,
           )
@@ -293,16 +290,12 @@ private fun MainShell(
             onCreateChannel = { channelSheetMode = MODE_CREATE },
             onConnectChannel = { channelSheetMode = MODE_CONNECT },
           )
-          ShellTab.LIBRARY -> LibraryScreen(
-            onOpenFolder = onOpenFolder,
-            onOpenTag = onOpenTag,
-            onOpenChannel = onOpenChannel,
-          )
           ShellTab.TRANSFERS -> TransfersScreen()
           ShellTab.SETTINGS -> SettingsScreen(
-            onEditCredentials = onOpenSettings,
-            onOpenSecurity = onOpenSettings,
+            onEditCredentials = onManageCredentials,
+            onOpenSecurity = onManageSecurity,
             onOpenTransfers = { tab = ShellTab.TRANSFERS },
+            onManageChannels = { tab = ShellTab.CHANNELS },
             onLoggedOut = onLoggedOut,
           )
         }
@@ -319,7 +312,6 @@ private fun MainShell(
       VaultBottomBar(
         selected = tab,
         onSelect = { tab = it },
-        onUpload = onUpload,
       )
     }
 

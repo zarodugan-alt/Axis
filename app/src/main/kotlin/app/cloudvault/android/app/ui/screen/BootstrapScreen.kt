@@ -185,43 +185,27 @@ fun BootstrapScreen(
         }
         AuthorizationState.Initializing -> {
           Text(
-            "Connecting your vault…",
+            "Connecting to Telegram…",
             style = MaterialTheme.typography.bodySmall,
             color = VaultColors.TextMuted,
           )
         }
         else -> {
           VaultButton(
-            label = if (hasCredentials) "Open my vault" else "Set up your vault",
+            label = if (hasCredentials) "Open files" else "Set up Telegram",
             onClick = { if (hasCredentials) onReady() else onNeedsCredentials() },
-            modifier = Modifier.fillMaxWidth(),
-          )
-          Spacer(Modifier.height(10.dp))
-          VaultButton(
-            label = "Use local vault only",
-            onClick = onReady,
-            accent = VaultColors.Velvet,
-            contentColor = VaultColors.TextSecondary,
             modifier = Modifier.fillMaxWidth(),
           )
         }
       }
 
       Spacer(Modifier.height(20.dp))
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-          Icons.Filled.OfflineBolt,
-          contentDescription = null,
-          tint = VaultColors.Mint,
-          modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-          "Works fully offline with your local vault",
-          style = MaterialTheme.typography.labelSmall,
-          color = VaultColors.TextMuted,
-        )
-      }
+      Text(
+        "Your files are organized inside the Telegram channels you choose.",
+        style = MaterialTheme.typography.labelSmall,
+        color = VaultColors.TextMuted,
+        textAlign = TextAlign.Center,
+      )
     }
   }
 }

@@ -35,6 +35,9 @@ interface CloudItemDao {
   @Query("SELECT * FROM cloud_item WHERE telegramChatId = :chatId AND telegramMessageId = :messageId")
   suspend fun findByTelegramIdentity(chatId: Long, messageId: Long): CloudItemEntity?
 
+  @Query("DELETE FROM cloud_item WHERE telegramChatId = :chatId AND telegramMessageId = :messageId")
+  suspend fun deleteByTelegramIdentity(chatId: Long, messageId: Long)
+
   @Query("SELECT * FROM cloud_item WHERE sourceId = :sourceId ORDER BY messageDate DESC")
   suspend fun findBySource(sourceId: String): List<CloudItemEntity>
 
@@ -72,6 +75,9 @@ interface CloudItemDao {
 
   @Query("UPDATE cloud_item SET localFilePath = :localPath, updatedAt = :now WHERE localItemId = :id")
   suspend fun updateLocalPath(id: String, localPath: String?, now: Long)
+
+  @Query("UPDATE cloud_item SET thumbnailCachePath = :thumbnailPath, updatedAt = :now WHERE localItemId = :id")
+  suspend fun updateThumbnailCachePath(id: String, thumbnailPath: String?, now: Long)
 
   /**
    * Drops the local-copy pointer for every item backed by [path]. Used by cache

@@ -52,6 +52,12 @@ class TelegramCredentialsStore private constructor(
   val hasStoredCredentialsFlow: Flow<Boolean>
     get() = dataStore.data.map { !it[KEY_CREDENTIAL_CIPHERTEXT].isNullOrBlank() }
 
+  val zipSlideshowIntervalSeconds: Flow<Long>
+    get() = dataStore.data.map { prefs ->
+      (prefs[KEY_ZIP_SLIDESHOW_INTERVAL_SECONDS] ?: DEFAULT_ZIP_SLIDESHOW_INTERVAL_SECONDS)
+        .coerceIn(MIN_ZIP_SLIDESHOW_INTERVAL_SECONDS, MAX_ZIP_SLIDESHOW_INTERVAL_SECONDS)
+    }
+
   companion object {
     @Volatile private var instance: TelegramCredentialsStore? = null
 
@@ -70,6 +76,10 @@ class TelegramCredentialsStore private constructor(
     private val KEY_TDLIB_DB_KEY_CIPHERTEXT = stringPreferencesKey("tdlib_db_key_ciphertext")
     private val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_app_lock_enabled")
     private val KEY_AUTO_LOCK_TIMEOUT_SECONDS = longPreferencesKey("auto_lock_timeout_seconds")
+    private val KEY_ZIP_SLIDESHOW_INTERVAL_SECONDS = longPreferencesKey("zip_slideshow_interval_seconds")
+    const val DEFAULT_ZIP_SLIDESHOW_INTERVAL_SECONDS = 4L
+    const val MIN_ZIP_SLIDESHOW_INTERVAL_SECONDS = 2L
+    const val MAX_ZIP_SLIDESHOW_INTERVAL_SECONDS = 10L
 
     /** Local format validation only — no network call or Context required. */
     fun validateCredentials(credentials: ApiCredentials): CredentialValidationResult {
@@ -142,6 +152,15 @@ class TelegramCredentialsStore private constructor(
   suspend fun setAutoLockTimeoutSeconds(seconds: Long) {
     dataStore.edit { prefs ->
       prefs[KEY_AUTO_LOCK_TIMEOUT_SECONDS] = seconds
+    }
+  }
+
+  suspend fun setZipSlideshowIntervalSeconds(seconds: Long) {
+    dataStore.edit { prefs ->
+      prefs[KEY_ZIP_SLIDESHOW_INTERVAL_SECONDS] = seconds.coerceIn(
+        MIN_ZIP_SLIDESHOW_INTERVAL_SECONDS,
+        MAX_ZIP_SLIDESHOW_INTERVAL_SECONDS,
+      )
     }
   }
 

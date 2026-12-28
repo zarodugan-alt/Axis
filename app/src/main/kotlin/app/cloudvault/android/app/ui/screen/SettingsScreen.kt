@@ -66,6 +66,7 @@ fun SettingsScreen(
   onOpenSecurity: () -> Unit,
   onOpenTransfers: () -> Unit,
   onLoggedOut: () -> Unit,
+  onManageChannels: () -> Unit = {},
   modifier: Modifier = Modifier,
   viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -73,6 +74,8 @@ fun SettingsScreen(
   val security by viewModel.security.collectAsState()
   val usage by viewModel.storageUsage.collectAsState()
   val itemCount by viewModel.itemCount.collectAsState()
+  val channelCount by viewModel.channelCount.collectAsState()
+  val slideshowInterval by viewModel.zipSlideshowIntervalSeconds.collectAsState()
   val cacheUsage by viewModel.cacheUsage.collectAsState()
   val cacheLimit by viewModel.cacheLimit.collectAsState()
   val message by viewModel.message.collectAsState()
@@ -86,7 +89,7 @@ fun SettingsScreen(
   val user = (auth as? AuthorizationState.Ready)?.telegramUser
   val accountName = listOfNotNull(user?.firstName, user?.lastName)
     .joinToString(" ")
-    .ifBlank { "Local vault mode" }
+    .ifBlank { "Telegram account" }
   val accountDetail = when (val state = auth) {
     is AuthorizationState.Ready ->
       listOfNotNull(state.telegramUser.username?.let { "@$it" }, state.telegramUser.phoneNumber)
@@ -132,7 +135,7 @@ fun SettingsScreen(
             )
           }
           VaultBadge(
-            text = if (auth is AuthorizationState.Ready) "Synced" else "Offline",
+            text = if (auth is AuthorizationState.Ready) "Connected" else "Not connected",
             color = if (auth is AuthorizationState.Ready) VaultColors.Mint else VaultColors.Amber,
           )
         }
@@ -140,7 +143,7 @@ fun SettingsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatPill("Items", itemCount.toString(), Modifier.weight(1f))
           StatPill("Size", formatBytes(usage), Modifier.weight(1f))
-          StatPill("Sources", "Live", Modifier.weight(1f))
+          StatPill("Channels", channelCount.toString(), Modifier.weight(1f))
         }
       }
     }
@@ -151,6 +154,13 @@ fun SettingsScreen(
 
     item(key = "storageGroup") {
       VaultGroup {
+        VaultListRow(
+          icon = Icons.Filled.Link,
+          title = "Manage channels",
+          subtitle = "$channelCount channels · use channels as file folders",
+          onClick = onManageChannels,
+        )
+        VaultSeparator()
         VaultListRow(
           icon = Icons.Filled.CloudSync,
           title = "Transfer queue",
@@ -174,8 +184,8 @@ fun SettingsScreen(
         VaultSeparator()
         VaultListRow(
           icon = Icons.Filled.Storage,
-          title = "Vault usage",
-          subtitle = "${formatBytes(usage)} across $itemCount items",
+          title = "Indexed file sizes",
+          subtitle = "${formatBytes(usage)} across $itemCount Telegram files",
           iconTint = VaultColors.Mint,
         )
         VaultSeparator()
@@ -193,6 +203,37 @@ fun SettingsScreen(
           subtitle = "Frees device space — nothing is removed from Telegram",
           onClick = viewModel::clearCache,
         )
+      }
+    }
+
+    item(key = "slideshowHeader") {
+      VaultSectionHeader(title = "ZIP slideshow", subtitle = "Choose how quickly archive images advance")
+    }
+    item(key = "slideshowSettings") {
+      VaultGroup {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+          Text(
+            "Auto-advance interval",
+            style = MaterialTheme.typography.bodyLarge,
+            color = VaultColors.TextPrimary,
+          )
+          Text(
+            "The first image in each ZIP becomes its cover. Slideshow previews are extracted on demand.",
+            style = MaterialTheme.typography.bodySmall,
+            color = VaultColors.TextMuted,
+          )
+          Spacer(Modifier.height(8.dp))
+          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(2L, 3L, 4L, 5L, 8L).forEach { seconds ->
+              TextButton(onClick = { viewModel.setZipSlideshowIntervalSeconds(seconds) }) {
+                Text(
+                  "${seconds}s",
+                  color = if (slideshowInterval == seconds) VaultColors.SignalBlue else VaultColors.TextMuted,
+                )
+              }
+            }
+          }
+        }
       }
     }
 
@@ -235,7 +276,7 @@ fun SettingsScreen(
         VaultListRow(
           icon = Icons.Filled.Movie,
           title = "Design language",
-          subtitle = "Media vault, channel organization, offline-first",
+          subtitle = "Channel-first files with fluid media browsing",
           iconTint = VaultColors.Violet,
         )
         VaultSeparator()
@@ -256,7 +297,7 @@ fun SettingsScreen(
         VaultListRow(
           icon = Icons.Filled.Logout,
           title = "Log out of Telegram",
-          subtitle = "Keeps local vault files and index",
+          subtitle = "Disconnects Telegram; channel messages are unchanged",
           onClick = {
             viewModel.logout()
             onLoggedOut()
