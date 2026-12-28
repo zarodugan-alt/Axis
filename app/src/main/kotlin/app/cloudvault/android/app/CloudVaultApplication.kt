@@ -3,7 +3,7 @@ package app.cloudvault.android.app
 import android.app.Application
 import app.cloudvault.android.core.database.AppDatabase
 import app.cloudvault.android.core.settings.TelegramCredentialsStore
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,8 +12,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Application entry point. Seeds the always-available Local Vault workspace so
- * the app is usable (and never crashes on foreign keys) before Telegram login.
+ * Application entry point. Seeds the local metadata workspace required to index
+ * Telegram channels before sign-in.
  *
  * Startup work is deliberately defensive: nothing here may throw. A device whose
  * Keystore is unavailable (some OEM ROMs after a backup restore, or a device with
@@ -31,6 +31,6 @@ class CloudVaultApplication : Application() {
     super.onCreate()
     // Keystore init can fail on some OEM ROMs; the UI surfaces a real error later.
     runCatching { TelegramCredentialsStore.init(this) }
-    appScope.launch { runCatching { LocalVault.ensure(database) } }
+    appScope.launch { runCatching { AppWorkspace.ensure(database) } }
   }
 }

@@ -20,7 +20,7 @@ import app.cloudvault.android.core.database.entity.StorageSourceEntity
 import app.cloudvault.android.core.database.entity.TagEntity
 import app.cloudvault.android.core.database.entity.WorkspaceEntity
 import app.cloudvault.android.data.transfer.FileStagingStore
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import app.cloudvault.android.domain.BackupInfo
 import app.cloudvault.android.domain.BackupUseCase
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +63,7 @@ class IndexBackupManager(
 
   override suspend fun exportIndex(destinationUri: String) {
     withContext(AppDispatchers.io) {
-      LocalVault.ensure(db)
+      AppWorkspace.ensure(db)
       val payload = buildExportPayload()
       val jsonText = json.encodeToString(BackupPayload.serializer(), payload)
       fileStore.writeBytesToUri(destinationUri, jsonText.toByteArray(Charsets.UTF_8))
@@ -78,7 +78,7 @@ class IndexBackupManager(
 
   override suspend fun importIndex(sourceUri: String) {
     withContext(AppDispatchers.io) {
-      LocalVault.ensure(db)
+      AppWorkspace.ensure(db)
       val bytes = fileStore.readBytesFromUri(sourceUri)
       val text = String(bytes, Charsets.UTF_8)
       val payload = json.decodeFromString(BackupPayload.serializer(), text)
@@ -87,11 +87,11 @@ class IndexBackupManager(
       db.withTransaction {
         val now = System.currentTimeMillis()
         workspaceDao.insert(
-          workspaceDao.findById(LocalVault.WORKSPACE_ID) ?: WorkspaceEntity(
-            localWorkspaceId = LocalVault.WORKSPACE_ID,
+          workspaceDao.findById(AppWorkspace.WORKSPACE_ID) ?: WorkspaceEntity(
+            localWorkspaceId = AppWorkspace.WORKSPACE_ID,
             telegramUserId = 0L,
             credentialProfileId = "default",
-            displayName = "Personal Vault",
+            displayName = "Telegram Files",
             createdAt = now,
             updatedAt = now,
           ),
@@ -103,7 +103,7 @@ class IndexBackupManager(
             sourceDao.insert(
               StorageSourceEntity(
                 localSourceId = source.id,
-                workspaceId = LocalVault.WORKSPACE_ID,
+                workspaceId = AppWorkspace.WORKSPACE_ID,
                 telegramChatId = source.telegramChatId,
                 title = source.title,
                 normalizedTitle = source.title.lowercase(),
@@ -132,7 +132,7 @@ class IndexBackupManager(
               folderDao.insert(
                 FolderEntity(
                   localFolderId = folder.id,
-                  workspaceId = LocalVault.WORKSPACE_ID,
+                  workspaceId = AppWorkspace.WORKSPACE_ID,
                   parentFolderId = folder.parentId.takeIf { it.isNotBlank() },
                   name = folder.name,
                   normalizedName = folder.name.lowercase(),
@@ -153,7 +153,7 @@ class IndexBackupManager(
             tagDao.insert(
               TagEntity(
                 localTagId = tag.id,
-                workspaceId = LocalVault.WORKSPACE_ID,
+                workspaceId = AppWorkspace.WORKSPACE_ID,
                 name = tag.name,
                 normalizedName = tag.name.lowercase(),
                 color = null,
@@ -170,7 +170,7 @@ class IndexBackupManager(
             sourceDao.insert(
               StorageSourceEntity(
                 localSourceId = item.sourceId,
-                workspaceId = LocalVault.WORKSPACE_ID,
+                workspaceId = AppWorkspace.WORKSPACE_ID,
                 telegramChatId = item.telegramChatId,
                 title = "Restored Channel",
                 normalizedTitle = "restored channel",
@@ -192,7 +192,7 @@ class IndexBackupManager(
           itemDao.insert(
             CloudItemEntity(
               localItemId = item.id,
-              workspaceId = LocalVault.WORKSPACE_ID,
+              workspaceId = AppWorkspace.WORKSPACE_ID,
               sourceId = item.sourceId,
               telegramChatId = item.telegramChatId,
               telegramMessageId = item.telegramMessageId,
@@ -264,10 +264,10 @@ class IndexBackupManager(
   }
 
   private suspend fun buildExportPayload(): BackupPayload {
-    val sources = sourceDao.findByWorkspace(LocalVault.WORKSPACE_ID)
-    val items = itemDao.findByWorkspace(LocalVault.WORKSPACE_ID)
-    val folders = folderDao.findAllByWorkspace(LocalVault.WORKSPACE_ID)
-    val tags = tagDao.findByWorkspace(LocalVault.WORKSPACE_ID)
+    val sources = sourceDao.findByWorkspace(AppWorkspace.WORKSPACE_ID)
+    val items = itemDao.findByWorkspace(AppWorkspace.WORKSPACE_ID)
+    val folders = folderDao.findAllByWorkspace(AppWorkspace.WORKSPACE_ID)
+    val tags = tagDao.findByWorkspace(AppWorkspace.WORKSPACE_ID)
     val folderItems = folderItemDao.findAll().filter { membership ->
       folders.any { it.localFolderId == membership.folderId }
     }

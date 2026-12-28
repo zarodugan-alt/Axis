@@ -29,9 +29,8 @@ import app.cloudvault.android.core.database.entity.WorkspaceEntity
  * CloudVault organizational database. Encrypted with SQLCipher via the
  * driver factory in [app.cloudvault.android.core.database.SqlCipherOpenHelper].
  *
- * Schema version 1 is the initial release. Future versions MUST provide
- * non-destructive [Migration] objects here; destructive migration is not the
- * normal upgrade mechanism.
+ * Schema version 2 adds an index for channel-scoped content-hash duplicate checks.
+ * Migrations are non-destructive so existing file indexes remain intact.
  */
 @Database(
   entities = [
@@ -62,11 +61,17 @@ abstract class AppDatabase : RoomDatabase() {
   abstract fun sourceSyncCursorDao(): SourceSyncCursorDao
 
   companion object {
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
 
     @Volatile private var instance: AppDatabase? = null
 
-    val FUTURE_MIGRATIONS: List<Migration> = emptyList()
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+      override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_item_telegramChatId_sha256 ON cloud_item(telegramChatId, sha256)")
+      }
+    }
+
+    val FUTURE_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2)
 
     fun getInstance(context: Context): AppDatabase =
       instance ?: synchronized(this) {

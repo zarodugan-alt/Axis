@@ -13,7 +13,7 @@ import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.telegram.TdApiMappers
 import app.cloudvault.android.data.gateway.TdLibClientGateway
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,13 +43,13 @@ class SourceSyncEngine(
             // indexes its final server ID on UpdateMessageSendSucceeded; indexing
             // this optimistic copy as well made each upload appear twice.
             if (msg.isOutgoing && msg.sendingState != null) return@collect
-            val src = sourceDao.findByChat(LocalVault.WORKSPACE_ID, msg.chatId)
+            val src = sourceDao.findByChat(AppWorkspace.WORKSPACE_ID, msg.chatId)
             if (src != null && src.isConnected) {
               handleNewMessage(msg, src.localSourceId)
             }
           }
           is TdApi.UpdateMessageEdited -> {
-            val src = sourceDao.findByChat(LocalVault.WORKSPACE_ID, update.chatId)
+            val src = sourceDao.findByChat(AppWorkspace.WORKSPACE_ID, update.chatId)
             if (src != null && src.isConnected) {
               runCatching {
                 val msg = gateway.execute(TdApi.GetMessage(update.chatId, update.messageId))
@@ -233,7 +233,7 @@ class SourceSyncEngine(
       val item = mappers.toCloudItem(
         message = message,
         localId = existing?.localItemId ?: UUID.randomUUID().toString(),
-        workspaceId = existing?.workspaceId ?: LocalVault.WORKSPACE_ID,
+        workspaceId = existing?.workspaceId ?: AppWorkspace.WORKSPACE_ID,
         sourceId = sourceId,
         now = now,
       ) ?: return@withContext

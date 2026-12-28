@@ -13,7 +13,7 @@ import app.cloudvault.android.core.settings.TelegramCredentialsStore
 import app.cloudvault.android.core.telegram.TdApiMappers
 import app.cloudvault.android.data.gateway.TdLibClientGateway
 import app.cloudvault.android.data.gateway.TdLibException
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import app.cloudvault.android.domain.AuthorizationUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -73,16 +73,16 @@ class TelegramGatewayRepository(
   }
 
   private suspend fun ensureDefaultWorkspace(telegramUserId: Long, displayName: String?) {
-    LocalVault.ensure(db)
-    val existing = workspaceDao.findById(LocalVault.WORKSPACE_ID)
+    AppWorkspace.ensure(db)
+    val existing = workspaceDao.findById(AppWorkspace.WORKSPACE_ID)
     val now = System.currentTimeMillis()
     if (existing == null) {
       workspaceDao.insert(
         WorkspaceEntity(
-          localWorkspaceId = LocalVault.WORKSPACE_ID,
+          localWorkspaceId = AppWorkspace.WORKSPACE_ID,
           telegramUserId = telegramUserId,
           credentialProfileId = "default",
-          displayName = displayName ?: "Personal Vault",
+          displayName = displayName ?: "Telegram Files",
           createdAt = now,
           updatedAt = now,
         ),
@@ -369,7 +369,7 @@ class TelegramGatewayRepository(
       parametersSubmittedForCurrentClient = false
       runCatching { gateway.close() }
       runCatching { db.clearAllTables() }
-      runCatching { LocalVault.ensure(db) }
+      runCatching { AppWorkspace.ensure(db) }
       runCatching { File(context.filesDir, "tdlib_db").deleteRecursively() }
       runCatching { File(context.cacheDir, VaultCacheManager.MEDIA_DIR_NAME).deleteRecursively() }
       runCatching { File(context.filesDir, "staging").deleteRecursively() }

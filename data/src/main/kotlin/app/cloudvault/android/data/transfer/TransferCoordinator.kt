@@ -17,12 +17,15 @@ import app.cloudvault.android.core.model.TransferState
 import app.cloudvault.android.data.cache.VaultCacheManager
 import app.cloudvault.android.data.gateway.TdLibClientGateway
 import app.cloudvault.android.data.gateway.TdLibException
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
+import app.cloudvault.android.domain.DuplicateUploadException
 import app.cloudvault.android.domain.TransferUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
 import java.io.File
@@ -59,19 +62,20 @@ class TransferCoordinator(
   private val unmatchedFailures = HashMap<Long, String>()
   private val activeUploads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
   private val completingUploads = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+  private val uploadHashLocks = Array(64) { Mutex() }
 
   init {
     scope.launch(AppDispatchers.io) {
       gateway.updates.collect { update -> handleUpdate(update) }
     }
     scope.launch(AppDispatchers.io) {
-      runCatching { LocalVault.ensure(db) }
+      runCatching { AppWorkspace.ensure(db) }
       staging.pruneStaging()
     }
   }
 
   override fun transfers(): Flow<List<Transfer>> =
-    transferDao.observeByWorkspace(LocalVault.WORKSPACE_ID)
+    transferDao.observeByWorkspace(AppWorkspace.WORKSPACE_ID)
       .map { list -> list.map(::toDomain) }
 
   // -------------------------------------------------------------------------
@@ -83,44 +87,64 @@ class TransferCoordinator(
     sourceUri: String,
     caption: String?,
   ): String = withContext(AppDispatchers.io) {
-    LocalVault.ensure(db)
+    AppWorkspace.ensure(db)
     val source = sourceDao.findById(sourceId)
       ?: throw IllegalStateException("Unknown destination channel")
+    require(source.telegramChatId != 0L && source.isWritable && source.isConnected) {
+      "Choose a connected writable Telegram channel"
+    }
     val staged = staging.stageFromUri(Uri.parse(sourceUri))
       ?: throw IllegalStateException("Could not read the selected file")
 
-    val now = System.currentTimeMillis()
-    val transferId = UUID.randomUUID().toString()
-    transferDao.insert(
-      TransferEntity(
-        localTransferId = transferId,
-        workspaceId = LocalVault.WORKSPACE_ID,
-        sourceId = source.localSourceId,
-        itemId = null,
-        direction = TransferDirection.UPLOAD.name,
-        state = TransferState.STAGING.name,
-        stagingPath = staged.path,
-        sourceUri = sourceUri,
-        destinationUri = null,
-        originalFileName = staged.displayName,
-        mimeType = staged.mimeType,
-        sizeBytes = staged.sizeBytes,
-        sha256 = staged.sha256,
-        transferredBytes = 0,
-        destinationChatId = source.telegramChatId,
-        outgoingMessageId = null,
-        finalMessageId = null,
-        tdlibFileId = null,
-        appUploadId = null,
-        attempts = 0,
-        retryAfter = null,
-        error = null,
-        createdAt = now,
-        updatedAt = now,
-      ),
-    )
-    startUpload(transferId, caption)
-    transferId
+    var reserved = false
+    try {
+      val chatId = source.telegramChatId
+      val hashLock = uploadHashLocks[(31 * chatId.hashCode() + staged.sha256.hashCode()).and(Int.MAX_VALUE) % uploadHashLocks.size]
+      val transferId = hashLock.withLock {
+        val alreadyIndexed = itemDao.findByContentHashInChat(chatId, staged.sha256)
+        val alreadyQueued = transferDao.findActiveUploadByContentHash(chatId, staged.sha256)
+        val uncertainEarlierSend = transferDao.findUncertainUploadByContentHash(chatId, staged.sha256)
+        if (alreadyIndexed != null || alreadyQueued != null || uncertainEarlierSend != null) {
+          throw DuplicateUploadException(staged.displayName)
+        }
+        val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString()
+        transferDao.insert(
+          TransferEntity(
+            localTransferId = id,
+            workspaceId = AppWorkspace.WORKSPACE_ID,
+            sourceId = source.localSourceId,
+            itemId = null,
+            direction = TransferDirection.UPLOAD.name,
+            state = TransferState.STAGING.name,
+            stagingPath = staged.path,
+            sourceUri = sourceUri,
+            destinationUri = null,
+            originalFileName = staged.displayName,
+            mimeType = staged.mimeType,
+            sizeBytes = staged.sizeBytes,
+            sha256 = staged.sha256,
+            transferredBytes = 0,
+            destinationChatId = chatId,
+            outgoingMessageId = null,
+            finalMessageId = null,
+            tdlibFileId = null,
+            appUploadId = null,
+            attempts = 0,
+            retryAfter = null,
+            error = null,
+            createdAt = now,
+            updatedAt = now,
+          ),
+        )
+        id
+      }
+      reserved = true
+      startUpload(transferId, caption)
+      transferId
+    } finally {
+      if (!reserved) staging.deleteStaged(staged.path)
+    }
   }
 
   private suspend fun startUpload(transferId: String, caption: String?) {
@@ -145,17 +169,12 @@ class TransferCoordinator(
       )
       return
     }
-
-    // Local vault: no Telegram round-trip, index the file directly.
-    if (source.telegramChatId == LocalVault.CHAT_ID) {
-      val itemId = indexUploadedItem(transfer, source.localSourceId, LocalVault.CHAT_ID, 0L, stagedPath)
-      transferDao.insert(
-        transfer.copy(
-          state = TransferState.COMPLETED.name,
-          itemId = itemId,
-          transferredBytes = transfer.sizeBytes,
-          updatedAt = System.currentTimeMillis(),
-        ),
+    if (source.telegramChatId == 0L) {
+      transferDao.failTransfer(
+        transferId,
+        TransferState.FAILED.name,
+        "Choose a Telegram channel as the upload destination",
+        System.currentTimeMillis(),
       )
       return
     }
@@ -223,14 +242,12 @@ class TransferCoordinator(
       if (transfer.state == TransferState.COMPLETED.name) return
       val source = transfer.sourceId?.let { sourceDao.findById(it) } ?: return
       val stagedPath = transfer.stagingPath
-      val keepLocalCopy = transfer.destinationChatId == LocalVault.CHAT_ID
       val itemId = indexUploadedItem(
         transfer = transfer,
         sourceId = source.localSourceId,
         chatId = message.chatId,
         messageId = message.id,
         storedPath = stagedPath,
-        keepLocalCopy = keepLocalCopy,
       )
       transfer.outgoingMessageId?.toLong()
         ?.takeIf { it != message.id }
@@ -240,12 +257,12 @@ class TransferCoordinator(
           state = TransferState.COMPLETED.name,
           itemId = itemId,
           finalMessageId = message.id,
-          stagingPath = if (keepLocalCopy) stagedPath else null,
+          stagingPath = null,
           transferredBytes = transfer.sizeBytes,
           updatedAt = System.currentTimeMillis(),
         ),
       )
-      if (!keepLocalCopy) staging.deleteStaged(stagedPath)
+      staging.deleteStaged(stagedPath)
       synchronized(fileTransfers) {
         fileTransfers.entries.removeAll { it.value == transferId }
         pendingByMessageId.entries.removeAll { it.value == transferId }
@@ -261,7 +278,6 @@ class TransferCoordinator(
     chatId: Long,
     messageId: Long,
     storedPath: String?,
-    keepLocalCopy: Boolean = true,
   ): String {
     val existing = if (messageId > 0L) itemDao.findByTelegramIdentity(chatId, messageId) else null
     val itemId = existing?.localItemId ?: UUID.randomUUID().toString()
@@ -298,7 +314,7 @@ class TransferCoordinator(
         remoteFileId = null,
         remoteUniqueId = null,
         thumbnailFileId = null,
-        localFilePath = if (keepLocalCopy) storedPath else null,
+        localFilePath = null,
         thumbnailCachePath = archiveThumbnail ?: existing?.thumbnailCachePath,
         appUploadId = transfer.appUploadId,
         sha256 = transfer.sha256,
@@ -367,7 +383,7 @@ class TransferCoordinator(
       finalizeDownload(transferId, localPath, item.sizeBytes.coerceAtLeast(File(localPath).length()))
       return
     }
-    if (item.telegramChatId == LocalVault.CHAT_ID || item.tdlibFileId == null) {
+    if (item.telegramChatId == 0L || item.tdlibFileId == null) {
       transferDao.failTransfer(
         transferId,
         TransferState.FAILED.name,
@@ -421,8 +437,14 @@ class TransferCoordinator(
   private suspend fun finalizeDownload(transferId: String, localPath: String, size: Long) {
     val transfer = transferDao.findById(transferId) ?: return
     val destination = transfer.destinationUri
-    if (!destination.isNullOrBlank()) {
-      staging.writeToUri(localPath, destination)
+    if (!destination.isNullOrBlank() && !staging.writeToUri(localPath, destination)) {
+      transferDao.failTransfer(
+        transferId,
+        TransferState.FAILED.name,
+        "Could not save the downloaded file to the selected destination",
+        System.currentTimeMillis(),
+      )
+      return
     }
     transfer.itemId?.let { itemId ->
       itemDao.updateLocalPath(itemId, localPath, System.currentTimeMillis())
@@ -501,7 +523,7 @@ class TransferCoordinator(
     transferDao.insert(
       TransferEntity(
         localTransferId = id,
-        workspaceId = LocalVault.WORKSPACE_ID,
+        workspaceId = AppWorkspace.WORKSPACE_ID,
         sourceId = sourceId,
         itemId = null,
         direction = TransferDirection.UPLOAD.name,
@@ -592,7 +614,7 @@ class TransferCoordinator(
 
   override suspend fun reconcilePending() {
     withContext(AppDispatchers.io) {
-      LocalVault.ensure(db)
+      AppWorkspace.ensure(db)
       transferDao.findActiveTransfers().forEach { transfer ->
         when (transfer.state) {
           TransferState.STAGING.name, TransferState.QUEUED.name -> {

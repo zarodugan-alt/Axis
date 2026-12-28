@@ -69,7 +69,7 @@ fun LibraryScreen(
   val folders by viewModel.folders.collectAsState()
   val tags by viewModel.tags.collectAsState()
   val sourceList by viewModel.sources.collectAsState()
-  val sources = sourceList.filterNot { it.id == "local-vault" }
+  val sources = sourceList
   var showCreate by remember { mutableStateOf(false) }
   var newName by remember { mutableStateOf("") }
   var editing by remember { mutableStateOf<Folder?>(null) }

@@ -13,7 +13,7 @@ import app.cloudvault.android.core.model.CloudItem
 import app.cloudvault.android.core.model.ItemAvailability
 import app.cloudvault.android.core.model.MediaType
 import app.cloudvault.android.core.model.Tag
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import app.cloudvault.android.domain.CloudItemUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -33,22 +33,28 @@ class CloudItemRepository(
 ) : CloudItemUseCase {
 
   override fun allItems(): Flow<List<CloudItem>> =
-    cloudItemDao.observeByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toDomain) }
+    cloudItemDao.observeByWorkspace(AppWorkspace.WORKSPACE_ID).map { list ->
+      list.filterNot(::isLegacyLocalItem).map(::toDomain)
+    }
 
   override fun sourceItems(sourceId: String): Flow<List<CloudItem>> =
-    cloudItemDao.observeBySource(sourceId).map { list -> list.map(::toDomain) }
+    cloudItemDao.observeBySource(sourceId).map { list -> list.filterNot(::isLegacyLocalItem).map(::toDomain) }
 
   override fun folderItems(folderId: String): Flow<List<CloudItem>> =
-    cloudItemDao.observeByFolder(folderId).map { list -> list.map(::toDomain) }
+    cloudItemDao.observeByFolder(folderId).map { list -> list.filterNot(::isLegacyLocalItem).map(::toDomain) }
 
   override fun tagItems(tagId: String): Flow<List<CloudItem>> =
-    cloudItemDao.observeByTag(tagId).map { list -> list.map(::toDomain) }
+    cloudItemDao.observeByTag(tagId).map { list -> list.filterNot(::isLegacyLocalItem).map(::toDomain) }
 
   override fun search(query: String, mediaType: MediaType?): Flow<List<CloudItem>> =
-    cloudItemDao.observeSearch(query.trim(), mediaType?.name, 200).map { list -> list.map(::toDomain) }
+    cloudItemDao.observeSearch(query.trim(), mediaType?.name, 200)
+      .map { list -> list.filterNot(::isLegacyLocalItem).map(::toDomain) }
 
   override fun item(itemId: String): Flow<CloudItem?> =
-    cloudItemDao.observeById(itemId).map { entity -> entity?.let(::toDomain) }
+    cloudItemDao.observeById(itemId).map { entity -> entity?.takeUnless(::isLegacyLocalItem)?.let(::toDomain) }
+
+  private fun isLegacyLocalItem(entity: CloudItemEntity): Boolean =
+    entity.sourceId == AppWorkspace.LEGACY_LOCAL_SOURCE_ID || entity.telegramChatId == 0L
 
   override fun itemFolderIds(itemId: String): Flow<Set<String>> =
     folderItemDao.observeByItem(itemId).map { list -> list.map { it.folderId }.toSet() }
@@ -56,23 +62,23 @@ class CloudItemRepository(
   override fun itemTags(itemId: String): Flow<List<Tag>> =
     combine(
       itemTagDao.observeTagsForItem(itemId),
-      tagDao.observeByWorkspace(LocalVault.WORKSPACE_ID),
+      tagDao.observeByWorkspace(AppWorkspace.WORKSPACE_ID),
     ) { itemTags, allTags ->
       val tagIds = itemTags.map { it.tagId }.toSet()
       allTags.filter { it.localTagId in tagIds }.map(::toTagDomain)
     }
 
   override fun allTags(): Flow<List<Tag>> =
-    tagDao.observeByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toTagDomain) }
+    tagDao.observeByWorkspace(AppWorkspace.WORKSPACE_ID).map { list -> list.map(::toTagDomain) }
 
   override suspend fun createAndAssignTag(itemId: String, name: String, color: String?): Tag {
     val trimmed = name.trim().removePrefix("#")
     require(trimmed.isNotEmpty()) { "Tag name must not be empty" }
     val normalized = trimmed.lowercase()
-    val existing = tagDao.findByWorkspace(LocalVault.WORKSPACE_ID).firstOrNull { it.normalizedName == normalized }
+    val existing = tagDao.findByWorkspace(AppWorkspace.WORKSPACE_ID).firstOrNull { it.normalizedName == normalized }
     val tagEntity = existing ?: TagEntity(
       localTagId = UUID.randomUUID().toString(),
-      workspaceId = LocalVault.WORKSPACE_ID,
+      workspaceId = AppWorkspace.WORKSPACE_ID,
       name = trimmed,
       normalizedName = normalized,
       color = color,

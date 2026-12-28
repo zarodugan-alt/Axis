@@ -22,6 +22,7 @@ import androidx.room.Index
     Index(value = ["itemKind"]),
     Index(value = ["availability"]),
     Index(value = ["appUploadId"]),
+    Index(value = ["telegramChatId", "sha256"]),
   ],
 )
 data class CloudItemEntity(

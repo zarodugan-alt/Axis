@@ -72,7 +72,7 @@ fun FeedScreen(
   val items by viewModel.visibleItems.collectAsState()
   val allItems by viewModel.items.collectAsState()
   val sources by viewModel.sources.collectAsState()
-  val channelCount = sources.count { it.id != "local-vault" }
+  val channelCount = sources.size
   val titles by viewModel.sourceTitles.collectAsState()
   val activeFilter by viewModel.filter.collectAsState()
   var dense by remember { mutableStateOf(false) }

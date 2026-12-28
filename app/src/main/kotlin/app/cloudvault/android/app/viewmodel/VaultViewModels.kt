@@ -14,7 +14,7 @@ import app.cloudvault.android.core.model.Transfer
 import app.cloudvault.android.core.settings.TelegramCredentialsStore
 import app.cloudvault.android.data.cache.VaultCacheManager
 import app.cloudvault.android.data.transfer.FileStagingStore
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import app.cloudvault.android.domain.AuthorizationUseCase
 import app.cloudvault.android.domain.BackupUseCase
 import app.cloudvault.android.domain.CloudItemUseCase
@@ -468,18 +468,21 @@ class SettingsViewModel @Inject constructor(
     )
 
   val channelCount: StateFlow<Int> = sourceUseCase.sources()
-    .map { sources -> sources.count { it.id != "local-vault" } }
+    .map { sources -> sources.size }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
   val storageUsage: StateFlow<Long> = db.cloudItemDao()
-    .observeByWorkspace(LocalVault.WORKSPACE_ID)
-    .map { items -> items.sumOf { it.sizeBytes } }
+    .observeByWorkspace(AppWorkspace.WORKSPACE_ID)
+    .map { items -> items.filterNot(::isLegacyLocalItem).sumOf { it.sizeBytes } }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
   val itemCount: StateFlow<Int> = db.cloudItemDao()
-    .observeByWorkspace(LocalVault.WORKSPACE_ID)
-    .map { it.size }
+    .observeByWorkspace(AppWorkspace.WORKSPACE_ID)
+    .map { items -> items.count { it.sourceId != AppWorkspace.LEGACY_LOCAL_SOURCE_ID && it.telegramChatId != 0L } }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+  private fun isLegacyLocalItem(item: app.cloudvault.android.core.database.entity.CloudItemEntity): Boolean =
+    item.sourceId == AppWorkspace.LEGACY_LOCAL_SOURCE_ID || item.telegramChatId == 0L
 
   val cacheUsage: StateFlow<Long> = cacheManager.usageBytes
   val cacheLimit: StateFlow<Long> = cacheManager.limitBytes

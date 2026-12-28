@@ -31,6 +31,12 @@ interface TransferDao {
   @Query("SELECT * FROM transfer WHERE tdlibFileId = :fileId AND state IN ('QUEUED','UPLOADING','DOWNLOADING') LIMIT 1")
   suspend fun findActiveByTdlibFileId(fileId: Long): TransferEntity?
 
+  @Query("SELECT * FROM transfer WHERE direction = 'UPLOAD' AND destinationChatId = :chatId AND sha256 = :sha256 AND state IN ('STAGING','QUEUED','WAITING_FOR_NETWORK','UPLOADING','FINALIZING','PAUSED','STOPPING','RECONCILING') LIMIT 1")
+  suspend fun findActiveUploadByContentHash(chatId: Long, sha256: String): TransferEntity?
+
+  @Query("SELECT * FROM transfer WHERE direction = 'UPLOAD' AND destinationChatId = :chatId AND sha256 = :sha256 AND state = 'FAILED' AND error LIKE 'Upload status is unknown%' LIMIT 1")
+  suspend fun findUncertainUploadByContentHash(chatId: Long, sha256: String): TransferEntity?
+
   @Query("UPDATE transfer SET state = :state, transferredBytes = :bytes, updatedAt = :now WHERE localTransferId = :id")
   suspend fun updateProgress(id: String, state: String, bytes: Long, now: Long)
 

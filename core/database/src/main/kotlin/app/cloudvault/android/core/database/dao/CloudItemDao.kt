@@ -35,6 +35,9 @@ interface CloudItemDao {
   @Query("SELECT * FROM cloud_item WHERE telegramChatId = :chatId AND telegramMessageId = :messageId")
   suspend fun findByTelegramIdentity(chatId: Long, messageId: Long): CloudItemEntity?
 
+  @Query("SELECT * FROM cloud_item WHERE telegramChatId = :chatId AND sha256 = :sha256 LIMIT 1")
+  suspend fun findByContentHashInChat(chatId: Long, sha256: String): CloudItemEntity?
+
   @Query("DELETE FROM cloud_item WHERE telegramChatId = :chatId AND telegramMessageId = :messageId")
   suspend fun deleteByTelegramIdentity(chatId: Long, messageId: Long)
 

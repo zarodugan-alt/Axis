@@ -5,7 +5,7 @@ import app.cloudvault.android.core.database.dao.FolderDao
 import app.cloudvault.android.core.database.dao.FolderItemDao
 import app.cloudvault.android.core.database.entity.FolderEntity
 import app.cloudvault.android.core.model.Folder
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import app.cloudvault.android.domain.FolderUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,7 +22,7 @@ class FolderRepository(
 ) : FolderUseCase {
 
   override fun folders(): Flow<List<Folder>> =
-    folderDao.observeAllByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toDomain) }
+    folderDao.observeAllByWorkspace(AppWorkspace.WORKSPACE_ID).map { list -> list.map(::toDomain) }
 
   override suspend fun createFolder(
     name: String,
@@ -35,7 +35,7 @@ class FolderRepository(
     val now = System.currentTimeMillis()
     val folder = Folder(
       id = UUID.randomUUID().toString(),
-      workspaceId = LocalVault.WORKSPACE_ID,
+      workspaceId = AppWorkspace.WORKSPACE_ID,
       parentId = parentId,
       name = trimmed,
       normalizedName = trimmed.lowercase(),

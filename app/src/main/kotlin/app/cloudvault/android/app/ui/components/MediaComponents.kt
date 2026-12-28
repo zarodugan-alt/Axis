@@ -153,7 +153,7 @@ fun MediaTile(
         modifier = Modifier.fillMaxSize(),
         icon = null,
       )
-      if (item.mediaType == MediaType.PHOTO || item.mediaType == MediaType.VIDEO) {
+      if (item.mediaType == MediaType.PHOTO || item.mediaType == MediaType.VIDEO || item.mediaType == MediaType.ARCHIVE) {
         app.cloudvault.android.app.ui.components.LocalThumbnail(
           item = item,
           modifier = Modifier.fillMaxSize(),
@@ -178,7 +178,7 @@ fun MediaTile(
             ),
           ),
       )
-      if (item.mediaType == MediaType.VIDEO || item.mediaType == MediaType.ANIMATION) {
+      if (item.mediaType == MediaType.VIDEO || item.mediaType == MediaType.ANIMATION || item.mediaType == MediaType.ARCHIVE) {
         Box(
           modifier = Modifier
             .align(Alignment.Center)

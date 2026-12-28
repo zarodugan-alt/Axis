@@ -60,7 +60,7 @@ fun ChannelsScreen(
   val counts by viewModel.counts.collectAsState()
   val busy by viewModel.busy.collectAsState()
 
-  val channels = sources.filterNot { it.id == "local-vault" }
+  val channels = sources
   val owned = channels.filter { it.isOwned() }
   val external = channels.filter { it.isExternal() }
 

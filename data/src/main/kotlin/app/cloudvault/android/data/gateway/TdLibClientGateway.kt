@@ -47,12 +47,12 @@ class TdLibClientGateway private constructor() {
             engineAvailable = true
           }
         } catch (error: Throwable) {
-          // Native TDLib is unavailable on this ABI/build. The app stays fully
-          // usable in Local Vault mode; Telegram features report a real error.
+          // Native TDLib is unavailable on this ABI/build; channel features
+          // must report a clear connection error rather than pretend to work.
           if (error is VirtualMachineError && error !is StackOverflowError) throw error
           engineAvailable = false
           throw TdLibException(
-            "Telegram engine is unavailable on this device build. Local Vault still works.",
+            "Telegram engine is unavailable on this device build.",
             -2,
           )
         }

@@ -257,7 +257,7 @@ private fun MainShell(
   val auth by settingsViewModel.authState.collectAsState()
   val authState by authViewModel.authorizationState.collectAsState()
   val sources by channelsViewModel.sources.collectAsState()
-  val channelCount = sources.count { it.id != "local-vault" }
+  val channelCount = sources.size
 
   val ready = (authState as? AuthorizationState.Ready) ?: (auth as? AuthorizationState.Ready)
   val accountName = ready?.telegramUser?.let { user ->

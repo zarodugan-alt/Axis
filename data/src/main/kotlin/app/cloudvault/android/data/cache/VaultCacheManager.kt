@@ -147,7 +147,7 @@ class VaultCacheManager @Inject constructor(
     }
   }
 
-  /** Deletes every cached file. Exports and the local vault are untouched. */
+  /** Deletes every cached media file. App metadata and Telegram content are untouched. */
   suspend fun clear() = withContext(io) {
     mediaDir().listFiles()?.forEach { runCatching { it.deleteRecursively() } }
     _usageBytes.value = 0L

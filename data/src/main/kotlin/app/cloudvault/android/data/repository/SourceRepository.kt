@@ -11,7 +11,7 @@ import app.cloudvault.android.core.model.SyncMode
 import app.cloudvault.android.data.gateway.TdLibClientGateway
 import app.cloudvault.android.data.source.ChannelIdentifierParser
 import app.cloudvault.android.data.sync.SourceSyncEngine
-import app.cloudvault.android.data.vault.LocalVault
+import app.cloudvault.android.data.workspace.AppWorkspace
 import app.cloudvault.android.domain.SourceIdentifier
 import app.cloudvault.android.domain.SourceUseCase
 import kotlinx.coroutines.flow.Flow
@@ -33,13 +33,16 @@ class SourceRepository(
 ) : SourceUseCase {
 
   override fun sources(): Flow<List<StorageSource>> =
-    sourceDao.observeByWorkspace(LocalVault.WORKSPACE_ID).map { list -> list.map(::toDomain) }
+    sourceDao.observeByWorkspace(AppWorkspace.WORKSPACE_ID)
+      .map { list -> list.filterNot { it.localSourceId == AppWorkspace.LEGACY_LOCAL_SOURCE_ID }.map(::toDomain) }
 
   override fun source(sourceId: String): Flow<StorageSource?> =
-    sourceDao.observeById(sourceId).map { entity -> entity?.let(::toDomain) }
+    sourceDao.observeById(sourceId).map { entity ->
+      entity?.takeUnless { it.localSourceId == AppWorkspace.LEGACY_LOCAL_SOURCE_ID }?.let(::toDomain)
+    }
 
   private suspend fun ensureWorkspaceExists() {
-    LocalVault.ensure(workspaceDao, sourceDao)
+    AppWorkspace.ensure(workspaceDao)
   }
 
   override suspend fun createStorageSource(title: String, description: String?): StorageSource {
@@ -62,10 +65,10 @@ class SourceRepository(
       )
     val now = System.currentTimeMillis()
     val chatTitle = chat.title?.takeIf { it.isNotBlank() } ?: trimmedTitle
-    val existing = sourceDao.findByChat(LocalVault.WORKSPACE_ID, chat.id)
+    val existing = sourceDao.findByChat(AppWorkspace.WORKSPACE_ID, chat.id)
     val source = StorageSource(
       id = existing?.localSourceId ?: UUID.randomUUID().toString(),
-      workspaceId = LocalVault.WORKSPACE_ID,
+      workspaceId = AppWorkspace.WORKSPACE_ID,
       telegramChatId = chat.id,
       title = chatTitle,
       normalizedTitle = chatTitle.lowercase(),
@@ -95,12 +98,12 @@ class SourceRepository(
     val source = when (parsed) {
       is SourceIdentifier.Username -> {
         val chat = gateway.execute(TdApi.SearchPublicChat(parsed.username))
-        val existing = sourceDao.findByChat(LocalVault.WORKSPACE_ID, chat.id)
+        val existing = sourceDao.findByChat(AppWorkspace.WORKSPACE_ID, chat.id)
         val chatTitle = chat.title?.takeIf { it.isNotBlank() } ?: parsed.username
         val canSendDocs = chat.permissions?.canSendDocuments == true
         StorageSource(
           id = existing?.localSourceId ?: UUID.randomUUID().toString(),
-          workspaceId = LocalVault.WORKSPACE_ID,
+          workspaceId = AppWorkspace.WORKSPACE_ID,
           telegramChatId = chat.id,
           title = chatTitle,
           normalizedTitle = chatTitle.lowercase(),
@@ -131,11 +134,11 @@ class SourceRepository(
           }
         }
         val chat = gateway.execute(TdApi.GetChat(chatId))
-        val existing = sourceDao.findByChat(LocalVault.WORKSPACE_ID, chat.id)
+        val existing = sourceDao.findByChat(AppWorkspace.WORKSPACE_ID, chat.id)
         val chatTitle = chat.title?.takeIf { it.isNotBlank() } ?: info.title ?: "Connected Channel"
         StorageSource(
           id = existing?.localSourceId ?: UUID.randomUUID().toString(),
-          workspaceId = LocalVault.WORKSPACE_ID,
+          workspaceId = AppWorkspace.WORKSPACE_ID,
           telegramChatId = chat.id,
           title = chatTitle,
           normalizedTitle = chatTitle.lowercase(),

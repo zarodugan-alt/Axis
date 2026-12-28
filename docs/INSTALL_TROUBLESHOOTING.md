@@ -79,8 +79,8 @@ Two independent startup paths are hardened for this:
   unencrypted file rather than crashing, so the app still opens and you can see
   the error.
 - **TDLib native library missing or incompatible** — the gateway reports
-  `engineAvailable = false` instead of throwing at load time. The app runs as a
-  local vault until Telegram is reachable.
+  `engineAvailable = false` instead of throwing at load time. Telegram-dependent
+  browsing and uploads remain unavailable until a supported build is installed.
 
 If it still crashes on launch, capture the reason:
 

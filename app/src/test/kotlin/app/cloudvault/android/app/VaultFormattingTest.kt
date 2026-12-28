@@ -23,7 +23,7 @@ class VaultFormattingTest {
   ) = CloudItem(
     id = "id-1",
     workspaceId = "workspace-1",
-    sourceId = "local-vault",
+    sourceId = "channel-1",
     telegramChatId = 0L,
     telegramMessageId = 0L,
     mediaAlbumId = null,

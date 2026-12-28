@@ -155,6 +155,8 @@ fun ItemDetailScreen(
   val isZipArchive = current.mediaType == MediaType.ARCHIVE && current.extension.equals("zip", ignoreCase = true)
   LaunchedEffect(itemId, current.id, isZipArchive) {
     if (current.id == itemId && isZipArchive) {
+      // Opening a ZIP item starts the slideshow as soon as its first-image
+      // thumbnail and bounded gallery extraction are ready.
       openSlideshowWhenReady = true
       viewModel.prepareArchiveSlideshow(itemId)
     }

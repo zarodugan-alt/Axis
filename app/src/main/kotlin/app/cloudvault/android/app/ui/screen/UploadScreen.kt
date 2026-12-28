@@ -54,6 +54,7 @@ import app.cloudvault.android.core.designsystem.component.VaultProgress
 import app.cloudvault.android.core.designsystem.theme.Space
 import app.cloudvault.android.core.designsystem.theme.VaultColors
 import app.cloudvault.android.core.model.StorageSource
+import app.cloudvault.android.data.workspace.AppWorkspace
 
 /**
  * Upload flow: pick destination channel, pick real files via the system picker,
@@ -75,9 +76,10 @@ fun UploadScreen(
   val selectedId by viewModel.selectedSourceId.collectAsState()
   var caption by remember { mutableStateOf("") }
   var picked by remember { mutableStateOf<List<String>>(emptyList()) }
+  var selectionNotice by remember { mutableStateOf<String?>(null) }
 
   val writable = sources.filter {
-    it.id != "local-vault" && it.isWritable && it.isConnected
+    it.id != AppWorkspace.LEGACY_LOCAL_SOURCE_ID && it.isWritable && it.isConnected
   }
   androidx.compose.runtime.LaunchedEffect(initialSourceId, writable) {
     val preferred = initialSourceId?.let { id -> writable.firstOrNull { it.id == id } }
@@ -90,8 +92,14 @@ fun UploadScreen(
 
   val picker = rememberMultiFilePicker { uris ->
     val existing = picked.toSet()
-    val added = uris.map(Uri::toString).filterNot(existing::contains)
-    picked = (picked + added).distinct().take(UploadViewModel.MAX_UPLOAD_BATCH_SIZE)
+    val added = uris.map(Uri::toString).distinct().filterNot(existing::contains)
+    val remaining = UploadViewModel.MAX_UPLOAD_BATCH_SIZE - picked.size
+    picked = picked + added.take(remaining)
+    selectionNotice = if (added.size > remaining) {
+      "Only the first ${UploadViewModel.MAX_UPLOAD_BATCH_SIZE} files are accepted in one batch."
+    } else {
+      null
+    }
   }
 
   Column(
@@ -156,19 +164,26 @@ fun UploadScreen(
               )
               Spacer(Modifier.height(14.dp))
               VaultButton(
-                label = "Add files",
+                label = if (picked.isEmpty()) "Select multiple files" else "Add more files",
                 onClick = {
                   if (picked.size < UploadViewModel.MAX_UPLOAD_BATCH_SIZE) {
-                    picker.launch(arrayOf("*/*"))
+                    picker()
                   }
                 },
                 icon = Icons.Filled.CloudUpload,
                 enabled = picked.size < UploadViewModel.MAX_UPLOAD_BATCH_SIZE,
               )
+              Spacer(Modifier.height(8.dp))
+              Text(
+                "Select several items in the Android picker (long-press the first, then tap the others). You can add more selections up to 1,000 files.",
+                style = MaterialTheme.typography.bodySmall,
+                color = VaultColors.TextMuted,
+              )
             }
           }
           if (picked.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
+            Text("${picked.size} file(s) selected", style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
             picked.take(6).forEach { path ->
               Row(
                 modifier = Modifier
@@ -209,11 +224,15 @@ fun UploadScreen(
                   color = VaultColors.TextMuted,
                   modifier = Modifier.weight(1f),
                 )
-                androidx.compose.material3.TextButton(onClick = { picked = emptyList() }) {
+                androidx.compose.material3.TextButton(onClick = { picked = emptyList(); selectionNotice = null }) {
                   Text("Clear all", color = VaultColors.SignalBlue)
                 }
               }
             }
+          }
+          selectionNotice?.let { notice ->
+            Spacer(Modifier.height(6.dp))
+            Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
           }
           Spacer(Modifier.height(16.dp))
           Text(
@@ -258,11 +277,11 @@ fun UploadScreen(
           VaultButton(
             label = if (picked.isEmpty()) "Select files first" else "Upload ${picked.size} file(s)",
             onClick = {
-              viewModel.uploadAll(picked, caption) { failed ->
+              viewModel.uploadAll(picked, caption) { failed, queued ->
                 picked = failed
                 if (failed.isEmpty()) {
                   caption = ""
-                  onStarted()
+                  if (queued > 0) onStarted()
                 }
               }
             },
@@ -275,8 +294,9 @@ fun UploadScreen(
             batchProgress?.let { progress ->
               Spacer(Modifier.height(10.dp))
               Text(
-                "Queued ${progress.completed} of ${progress.total}" +
-                  if (progress.failures > 0) " · ${progress.failures} failed" else "",
+                "Processed ${progress.completed} of ${progress.total}" +
+                  (if (progress.duplicates > 0) " · ${progress.duplicates} duplicate(s) skipped" else "") +
+                  (if (progress.failures > 0) " · ${progress.failures} failed" else ""),
                 style = MaterialTheme.typography.labelSmall,
                 color = VaultColors.TextMuted,
               )
