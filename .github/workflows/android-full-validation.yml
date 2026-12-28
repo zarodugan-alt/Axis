@@ -53,8 +53,9 @@ jobs:
 
       - name: Compile app, test, and instrumentation sources
         run: >-
-          ./gradlew compileDebugKotlin compileReleaseKotlin
-          compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace
+          ./.github/scripts/gradle-with-diagnostics.sh
+          compileDebugKotlin compileReleaseKotlin
+          compileDebugUnitTestKotlin compileDebugAndroidTestKotlin
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace

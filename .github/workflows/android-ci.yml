@@ -35,7 +35,7 @@ jobs:
             "platforms;android-36"
 
       - name: Compile debug Kotlin and androidTest sources
-        run: ./gradlew compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --stacktrace
+        run: ./.github/scripts/gradle-with-diagnostics.sh compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
