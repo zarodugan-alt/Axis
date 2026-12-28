@@ -58,7 +58,7 @@ jobs:
           compileDebugUnitTestKotlin compileDebugAndroidTestKotlin
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./.github/scripts/gradle-with-diagnostics.sh testDebugUnitTest
 
       - name: Run Android lint (manifest, resources, and source checks)
         run: ./gradlew lintDebug lintRelease --stacktrace
