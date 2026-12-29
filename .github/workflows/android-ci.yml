@@ -1,0 +1,136 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main, arena/** ]
+  pull_request:
+    branches: [ main, arena/** ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Ensure Android SDK packages
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK_ROOT=$SDK_ROOT"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "build-tools;36.0.0" \
+            "platforms;android-36"
+
+      - name: Compile debug Kotlin and androidTest sources
+        run: ./.github/scripts/gradle-with-diagnostics.sh compileDebugKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin
+
+      - name: Run unit tests
+        run: ./.github/scripts/gradle-with-diagnostics.sh testDebugUnitTest
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Prepare optional stable release signing key
+        env:
+          CLOUDVAULT_SIGNING_KEYSTORE_BASE64: ${{ secrets.CLOUDVAULT_SIGNING_KEYSTORE_BASE64 }}
+          CLOUDVAULT_SIGNING_STORE_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_STORE_PASSWORD }}
+          CLOUDVAULT_SIGNING_KEY_ALIAS: ${{ secrets.CLOUDVAULT_SIGNING_KEY_ALIAS }}
+          CLOUDVAULT_SIGNING_KEY_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$CLOUDVAULT_SIGNING_KEYSTORE_BASE64" ] && \
+             [ -n "$CLOUDVAULT_SIGNING_STORE_PASSWORD" ] && \
+             [ -n "$CLOUDVAULT_SIGNING_KEY_ALIAS" ] && \
+             [ -n "$CLOUDVAULT_SIGNING_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/cloudvault-release.jks"
+            printf '%s' "$CLOUDVAULT_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "CLOUDVAULT_SIGNING_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Stable release-signing secrets are not configured; this run's release APK will use the temporary CI debug key and will not upgrade APKs signed by another run."
+          fi
+
+      - name: Assemble debug and release APKs
+        env:
+          CLOUDVAULT_SIGNING_STORE_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_STORE_PASSWORD }}
+          CLOUDVAULT_SIGNING_KEY_ALIAS: ${{ secrets.CLOUDVAULT_SIGNING_KEY_ALIAS }}
+          CLOUDVAULT_SIGNING_KEY_PASSWORD: ${{ secrets.CLOUDVAULT_SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: Preflight release APK signatures, alignment, SDK and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          if ((${#apks[@]} == 0)); then
+            echo "No release APKs were produced" >&2
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            echo "--- $apk ---"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$apk"
+            "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$apk"
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          done
+
+      # Launch the actual app in a clean emulator. Keep this manual because
+      # the standard hosted runner currently times out before its AVD boots;
+      # the test sources are still compiled on every push.
+      - name: Run launcher smoke test on Android emulator
+        if: github.event_name == 'workflow_dispatch'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # The app's minSdk is 24 and does not require Google Play services;
+          # use a small AOSP image to reduce emulator startup work.
+          api-level: 30
+          arch: x86_64
+          # Standard GitHub-hosted runners may not expose nested KVM, so use the
+          # software backend rather than leaving an AVD stuck during boot.
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest --stacktrace
+
+      # Per-ABI APKs are the small, recommended installs. The universal APK is
+      # kept as a fallback for devices whose ABI we do not name explicitly.
+      - name: List built APKs
+        run: |
+          ls -lh app/build/outputs/apk/debug/ app/build/outputs/apk/release/
+
+      - name: Upload per-ABI debug APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudvault-debug-arm64-v8a
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload per-ABI release APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudvault-release-per-abi
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload universal debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudvault-debug-universal
+          path: app/build/outputs/apk/debug/*universal*.apk
+          if-no-files-found: warn
+          retention-days: 7

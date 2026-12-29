@@ -1,0 +1,70 @@
+Third-Party Notices
+===================
+
+CloudVault depends on the following open-source components. This file lists
+them for attribution; it is not a license grant. Each component is distributed
+under its own license; see the referenced source for full license text.
+
+1. AndroidX (Jetpack) libraries — Apache 2.0
+   https://developer.android.com/jetpack/androidx/releases/license
+
+2. Jetpack Compose / Material 3 — Apache 2.0
+   https://developer.android.com/compose
+
+3. Hilt / Dagger — Apache 2.0
+   https://dagger.dev
+
+4. Kotlin stdlib / coroutines / serialization — Apache 2.0
+   https://kotlinlang.org
+
+5. kotlinx.serialization — Apache 2.0
+   https://github.com/Kotlin/kotlinx.serialization
+
+6. Coil — MIT
+   https://coil-kt.github.io/coil
+
+7. Media3 / ExoPlayer — Apache 2.0
+   https://developer.android.com/media/media3
+
+8. Room / SQLCipher integration — Apache 2.0 (Room) / BSD-like (SQLCipher)
+   SQLCipher for Android (community edition): https://github.com/sqlcipher/sqlcipher
+
+9. JUnit 4 — Eclipse Public License 1.0
+   https://junit.org/junit4/
+
+10. Robolectric — MIT
+    https://robolectric.org
+
+11. Turbine — Apache 2.0
+    https://github.com/cashapp/turbine
+
+12. Detekt — Apache 2.0
+    https://detekt.github.io/detekt
+
+13. ktlint — MIT
+    https://github.com/pinterest/ktlint
+
+14. Spotless — Apache 2.0
+    https://github.com/diffplug/spotless
+
+15. Roborazzi — MIT
+    https://github.com/takusan23/roborazzi
+
+16. Truth — Apache 2.0
+    https://github.com/google/truth
+
+17. TDLib — Boost Software License 1.0
+    https://github.com/tdlib/td
+    LICENSE_1_0.txt included with TDLib source.
+
+18. OpenSSL (built for TDLib Android) — OpenSSL License / SSLeay
+    https://www.openssl.org/source/license.html
+
+19. Android SDK / NDK / build tools — various (see Android SDK licenses)
+    https://developer.android.com/studio/terms
+
+20. Gradle — Apache 2.0
+    https://gradle.org
+
+No Telegram Android app code, branding, icon, or default blue identity is
+copied. CloudVault's design is original.

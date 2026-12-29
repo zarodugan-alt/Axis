@@ -1,0 +1,27 @@
+# CloudVault local SDK configuration
+#
+# Copy this file to local.properties and fill in the paths to your installed
+# Android SDK and NDK. This file must NOT be committed to version control.
+#
+# The Android SDK is NOT included in this repository and cannot be downloaded
+# from the sandbox (dl.google.com is unreachable). Install it manually:
+#   https://developer.android.com/studio#command-tools
+#
+# Example (Linux):
+#   sdk.dir=/home/$USER/Android/Sdk
+#   ndk.dir=/home/$USER/Android/Sdk/ndk/23.2.8568313
+
+# Path to the Android SDK root. Required by the Android Gradle Plugin.
+# sdk.dir=/path/to/Android/Sdk
+
+# Path to the Android NDK root. Required to build TDLib native libraries and
+# any native code. TDLib build scripts (tools/tdlib/build-*.sh) expect NDK
+# version 23.2.8568313.
+# ndk.dir=/path/to/Android/Sdk/ndk/23.2.8568313
+
+# Optional: CMake version used by TDLib's Android build (3.22.1 required by
+# the pinned TDLib revision).
+# cmake.dir=/path/to/Android/Sdk/cmake/3.22.1
+
+# Optional: override the compileSdk (default 34).
+# compile.sdk=34
